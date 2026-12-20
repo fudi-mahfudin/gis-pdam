@@ -1,0 +1,149 @@
+# Data schema, integrity rules and analysis semantics
+
+Terms are defined in [`GLOSSARY.md`](../../GLOSSARY.md). Everything here lives in the PostgreSQL schema `network`, owned by dbmate migrations in `db/` ([ADR 0003](../adr/0003-network-logic-in-postgis.md)). All geometries are stored in EPSG:32748. Table and column names are for the implementing slice to choose. Attribute names, coded values, rules and rule codes are fixed by this spec.
+
+## Common columns
+
+Every `network` feature table (Nodes, Pipes, Customers, Zones, Golongan Tarif) has:
+
+- `id`: internal key (bigint identity). It never changes, except that a split gives the shorter piece a new one.
+- `version`: integer, starting at 1. A trigger bumps it on every UPDATE, whichever client made the change.
+- **Legacy Code** (nullable text) on Nodes, Pipes and Customers. It is searchable.
+- Notes (nullable text) on Nodes, Pipes and Customers.
+
+## Entities
+
+### Node (one supertype, typed)
+
+Every Node has: **Asset Code** (unique per type), node type, point geometry, **Asset Status** (Planned / In Service / Abandoned), Installation Year (nullable), Legacy Code, Notes.
+
+| Node type | Asset Code prefix | Degree (Pipes connected) | Type-specific attributes |
+|---|---|---|---|
+| Junction | `JCT-` | ≥ 1 (1 = dead end; 2 allowed at a material/diameter change) | none |
+| Valve | `VLV-` | exactly 2 | Valve Kind (Gate, Butterfly, PRV, Check, Air Release, Washout); Normal Position (Open / Closed); Operable (yes/no); Diameter (mm) |
+| Hydrant | `HYD-` | exactly 1 | Diameter (mm) |
+| Bulk Meter | `BMT-` | exactly 2 | Diameter (mm); Serial; Metered Zone → Zone (optional) |
+| Pump | `PMP-` | exactly 2 | Capacity (l/s); Head (m) |
+| Reservoir | `RSV-` | ≥ 1 | Capacity (m³); Type (Ground / Elevated) |
+| Source | `SRC-` | ≥ 1 | Name; Capacity (l/s). One Source in the MVP |
+
+### Pipe
+
+**Asset Code** (`PIP-`), line geometry, **Start Node → Node**, **End Node → Node**, **Pipe Class** (Transmission / Distribution / Service), **Distribution Order** (Primary / Secondary / Tertiary / Pelayanan; required when Pipe Class is Distribution, empty otherwise), **Material** (PVC, HDPE, DCIP, Steel, GIP, ACP, Unknown), **Nominal Diameter** (mm, a coded list of standard sizes from 15 to 800; the schema slice fixes the exact list, and it must cover every size the generator emits), **Asset Status**, Installation Year (nullable), Length (derived, m), Legacy Code, Notes.
+
+No elevation, roughness or pressure is stored. Hydraulic modelling is out of scope.
+
+### Customer
+
+**Nomor Sambungan** (required, unique free text; the generator uses `KRW-ZZ-NNNNNN`), point geometry at the meter, Name, Address, **Golongan Tarif → lookup**, **Customer Status** (Active / Temporarily Closed / Disconnected), Connection Date, Meter Serial, Meter Size (½", ¾", 1", 1½", 2"), Meter Brand, Meter Installation Year, **Pipe → Pipe** (required), Legacy Code, Notes.
+
+Derived and not stored: the attach point on the Pipe, the Zone, the kelurahan (= the Zone name in the dummy data).
+
+### Zone
+
+Code, name, polygon, **Supply Zone** (text label, e.g. "Zona 2"). One level only: each Zone is one *sel dasar*/DMA.
+
+### Golongan Tarif (lookup)
+
+Code, name, **Kelompok** (I / II / III / Khusus). It is seeded by migration with the Tirta Benteng codes (Perwal 70/2022): S1, S2, R1 (I); R2, R3, R4, R5 (II); IP, N1, N2, N3, N4, IND, BSH (III); K (Khusus). No prices are stored. Admins edit it in Django admin.
+
+## Relationships
+
+- Pipe → Start Node, End Node (required, many-to-one).
+- Customer → Pipe (required, many-to-one). The Pipe must be Distribution or Service.
+- Bulk Meter → Metered Zone (optional).
+- Customer, Pipe, Node → Zone are **spatial and derived**. A Pipe belongs to the Zone holding most of its length, and a feature outside every Zone has no Zone.
+
+## Integrity rules (enforced in the DB)
+
+1. Two Pipes connect only through a shared Node. Crossing Pipes without a Node are **allowed** (they are at different depths) and are reported by validation check 3.
+2. Every Pipe endpoint coincides (1 cm tolerance) with its Start or End Node, and the DB rewrites the endpoint to the exact Node coordinate. An endpoint with no Node is rejected. Through the API, a free endpoint first gets an auto-created Junction in the same transaction.
+3. Node degree as in the table above. A tee is always a Junction, and a Valve is never at a tee.
+4. **Split:** placing a Valve, Bulk Meter, Pump or Junction on a Pipe (or ending a new Pipe on one) splits that Pipe at the point. The **longer piece keeps the original id and Asset Code**, and the shorter piece gets a new one. Each Customer on the Pipe moves to the nearer piece.
+5. **Merge:**
+   - Deleting a degree-2 Node merges its two Pipes if Pipe Class, Distribution Order, Material, Nominal Diameter and Asset Status all match. Customers move to the merged Pipe.
+   - If they do not match, deleting a Valve, Bulk Meter or Pump replaces it with a Junction, and deleting a Junction is rejected.
+6. A Pipe with Customers cannot be deleted.
+7. Active and Temporarily Closed Customers must be on an In Service Pipe. Disconnected Customers may be on any Pipe. A Pipe cannot be set to Abandoned (or Planned) while Active or Temporarily Closed Customers remain on it.
+8. Zones must not overlap. Full coverage is not required.
+9. Coded-value domains apply to every enumeration above. Distribution Order is required for exactly the Distribution Pipes.
+10. Deleting a Node of degree ≥ 3, or the Node at a dead end, is rejected. Delete the Pipe first. Deleting a Pipe also deletes any Junction it leaves with no Pipes. Other orphaned Node types stay, and validation check 7 reports them.
+11. **Optimistic locking:** a write through the API carries the `version` the client saw, and a mismatch is rejected. Topology operations lock the rows they touch with `SELECT … FOR UPDATE` and check the target Pipe's `version`.
+12. Asset Codes are generated by the DB from one sequence per type (prefix + 6 digits) and are read-only in the form.
+
+### Rule codes
+
+Each rejection raises an exception with the code in `DETAIL`. `api/` returns HTTP 422 `{rule, message, feature_ids}` (409 for `STALE_VERSION`). **Each code has a `db/` test.** Codes marked † were named when this spec was assembled; the rest come from the decision tickets.
+
+| Code | Rule | Raised when |
+|---|---|---|
+| `ENDPOINT_WITHOUT_NODE` | 2 | A Pipe endpoint does not coincide with a Node |
+| `NODE_DEGREE` | 3 | A Node would have the wrong number of Pipes, e.g. a Pipe ending on a full Valve ("a tee must be a Junction") |
+| `MERGE_MISMATCH` | 5 | Deleting a degree-2 Junction whose Pipes differ |
+| `PIPE_HAS_CUSTOMERS` | 6 | Deleting a Pipe with Customers |
+| `PIPE_HAS_ACTIVE_CUSTOMERS` † | 7 | Setting a Pipe to Abandoned/Planned while Active or Temporarily Closed Customers remain |
+| `CUSTOMER_PIPE_STATUS` † | 7 | An Active or Temporarily Closed Customer on a Pipe that is not In Service |
+| `CUSTOMER_PIPE_CLASS` † | relationships | A Customer on a Transmission Pipe |
+| `ZONE_OVERLAP` † | 8 | Zone polygons overlap |
+| `INVALID_VALUE` † | 9 | A value outside its coded domain, or a Distribution Order inconsistent with the Pipe Class |
+| `NODE_HAS_PIPES` | 10 | Deleting a Node of degree ≥ 3 or at a dead end |
+| `STALE_VERSION` | 11 | The `version` sent does not match (HTTP 409) |
+| `FEATURE_NOT_FOUND` | 11 | The target id no longer exists, e.g. after a concurrent split |
+| `NO_PIPE_NEARBY` | move-to-nearest | A Customer is more than 50 m from any eligible Pipe |
+| `NOMOR_SAMBUNGAN_TAKEN` | Customer | Duplicate Nomor Sambungan (editor or Load) |
+| `NOMOR_SAMBUNGAN_MISSING` | Customer | Empty Nomor Sambungan (Load) |
+| `INVALID_ASSET_CODE` | 12 | A loaded Asset Code does not match `XXX-NNNNNN` for its type |
+
+The implementing slice may add codes. It adds each one to this table along with its test.
+
+## Audit and logs
+
+- **`network.audit_log`** (`table`, `feature_id`, `op` I/U/D, `actor`, `at`, `txid`, `old jsonb`, `new jsonb`): written by one generic trigger on every `network` feature table. It **includes geometry**. `actor = coalesce(current_setting('app.user', true), current_user)`. It is append-only (`network_editor` has no UPDATE/DELETE on it) and kept forever.
+- **`network.audit_tx`** (`txid`, `actor`, `at`, `operation`, `source`): one row per transaction, labelling it (`insert-node`, `delete-pipe`, `edit`, `move-customers`, `load`, …, or `direct` for QGIS/DBeaver writes). A split therefore reads as one operation.
+- **Load:** one `audit_tx` with `operation = 'load'` and `source` = file name + SHA-256. Per-row audit is skipped through a session setting that only the loader role may set. Every loaded feature starts at `version = 1`.
+- **`export_log`** (actor, at, kind header/table/report, layers or table name, scope, filters, row counts): kept separate from `audit_log` and purged after 2 years. Admin-only and read-only in Django admin.
+
+## DB roles
+
+- `network_editor`: read/write on `network` feature tables (through the triggers), read on logs.
+- `network_viewer`: read only.
+- A loader role that may set the audit-skip setting and write `staging`.
+- `api` connects with its own role. Personal logins for QGIS/DBeaver are members of `network_editor` or `network_viewer`, created by `just db-user`.
+
+## Analysis semantics
+
+- **Analysis graph:** only In Service Pipes and Nodes. A Valve expands into a zero-length valve edge between its two Pipes. Valves with Normal Position = Closed are always closed. Filters never apply to analysis.
+- **Closable Valves:** Gate and Butterfly with Operable = yes, minus any Valves the user marked as failed. PRV and Check Valves are treated as always open. Air Release and Washout are never closed.
+- **Isolation Segment:** a connected set of Pipes left after removing the edges of all closable Valves. Segments are computed with pgRouting 4 (`pgr_connectedComponents` and related functions; `pgr_createTopology` no longer exists, and PostGIS Topology is not used). They may be precomputed and refreshed after writes, or computed per call. The Valve Isolation slice picks the approach that meets the performance target.
+- **Valve Isolation** `isolate(pipe_id, failed_valve_ids[])`:
+  - Input: one Pipe (the break).
+  - Output: `valves`, the closable Valves bounding its Isolation Segment (with failed Valves passed over, so the segment grows to the next ones); `isolated_pipes`, the segment's Pipes; `unsupplied_pipes`, Pipes no longer reachable from the Source once those Valves are closed; `customers`, the Active and Temporarily Closed Customers on any of those Pipes.
+  - Supply comes from the Source only. Reservoirs pass water through.
+- **Downstream of X** `trace(X, 'downstream')`: everything that becomes unreachable from the Source when X (a Pipe or Node) is removed.
+- **Upstream of X** `trace(X, 'upstream')`: the shortest path or paths from the Source to X. In a looped network this is one feed among several.
+- Both ignore hydraulic flow direction.
+
+## Other `db/` functions
+
+| Function | Purpose |
+|---|---|
+| `network.tile_<layer>(z, x, y)` | `STABLE` MVT per layer, zoom-gated, filter fields as properties |
+| `network.search(q, limit)` | pg_trgm case-insensitive substring over the search keys (see [ui.md § Search](ui.md#search)); exact code matches rank first |
+| `network.<layer>_filtered(spec jsonb)` | One per layer; the only place a filter spec becomes SQL. Used by Export and reports |
+| `network.report_pipe_length(group_by text[], filters jsonb, zone_id)` and siblings | The four reports, `STABLE` |
+| `network.validation_report()` | Returns `{check_code, severity, feature, message}` for the 8 checks below |
+| `network.move_customers_to_nearest(pipe_id)` | One transaction; 50 m limit (`NO_PIPE_NEARBY`) |
+| `network.load_from_staging()` | The Load (see [dummy-data.md § Load](dummy-data.md#load)) |
+
+## Validation Report checks
+
+These are findings, not rejections: they break no enforced rule.
+
+1. Pipe Class adjacency: e.g. a Service Pipe tapped off a Transmission Pipe; Distribution joined straight to Transmission without a Reservoir or Bulk Meter.
+2. Features with no Zone.
+3. Pipes crossing without a Node.
+4. Customers more than 50 m from their Pipe.
+5. In Service Pipes unreachable from the Source.
+6. Pipes crossing a Zone boundary with no Closed Valve or Bulk Meter at the boundary.
+7. Nodes with no Pipes.
+8. Junctions of degree 2 whose Pipes have identical attributes (should be merged).

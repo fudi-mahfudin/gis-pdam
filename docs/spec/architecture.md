@@ -1,0 +1,131 @@
+# Architecture and stack
+
+This file summarises the decided stack. The lock-in reasons live in the ADRs:
+
+- [ADR 0001](../adr/0001-custom-app-on-postgis.md): a custom web app on PostGIS + pgRouting, with network integrity enforced in the DB.
+- [ADR 0002](../adr/0002-valves-split-pipes.md): typed Nodes and Pipes, with inline assets splitting Pipes.
+- [ADR 0003](../adr/0003-network-logic-in-postgis.md): network logic, analysis and tile functions in PostGIS, schema owned by dbmate.
+- [ADR 0004](../adr/0004-maplibre-terra-draw-own-snapping.md): MapLibre GL JS + terra-draw with our own snapping. OpenLayers is the fallback.
+
+## Shape
+
+```
+browser (web/: React + TS + MapLibre + terra-draw)
+   │  same-origin HTTPS, cookie session
+proxy (Caddy: TLS, serves web/ build, routes /api /tiles /admin /healthz → api)
+   │
+api (Django + GeoDjango + Django Ninja, gunicorn): auth, roles, call db functions, serialise
+   │  SET LOCAL app.user = '<username>' in every write transaction
+db (PostgreSQL + PostGIS + pgRouting): schema `network` = tables, triggers, analysis, tiles, reports
+   ▲
+QGIS Desktop / DBeaver (optional, personal DB logins in network_editor / network_viewer)
+```
+
+**The rule:** `api/` holds no network logic. Every integrity rule, split/merge, analysis, report, filter translation and tile lives in `db/` as SQL/PL/pgSQL, so every client gets the same behaviour.
+
+## Repo layout
+
+```
+db/          dbmate migrations (schema network, staging), SQL functions, Staging Contract, pytest suite
+api/         Django project: apps accounts, endpoints, tiles; Ninja routers; pytest suite
+web/         React + TS + Vite SPA; generated OpenAPI client; Vitest + Playwright
+styles/      MapLibre style JSON (Maputnik-compatible): basemap sources, layer styles, attribution
+generator/   seeded Python generator for synthetic data (Karawaci, --area kota-tangerang)
+deploy/      compose files, Caddyfile, db image Dockerfile, backup service, .env.example, ops doc
+docs/adr/    ADRs
+docs/spec/   this spec
+GLOSSARY.md  domain language
+justfile     up, test, lint, gen-data, fetch-data, load-data, restore, upgrade, db-user
+```
+
+## Tooling and versions
+
+- Python 3.12+ with **uv**, Ruff, mypy. Node LTS with **pnpm**, ESLint, `tsc --strict`.
+- PostgreSQL 17 or 18, PostGIS 3.5+, **pgRouting 4.x**. The exact versions are pinned in the walking-skeleton slice. The `db` image is built `FROM postgis/postgis` with pgRouting from PGDG.
+- **dbmate** owns the `network` and `staging` schemas (plain SQL migrations). Django migrations cover only Django's own tables. Django maps `network` tables with `managed = False`.
+- **CI:** GitHub Actions on every push runs `just lint` and `just test` for all layers. Playwright end-to-end tests run from the walking-skeleton slice onward, first on the fixture Zones and on the Karawaci dataset (via `just fetch-data`) from the Load slice onward.
+
+## Coordinates and tolerances
+
+- Storage: **EPSG:32748** (WGS 84 / UTM 48S) for every geometry, and for the generator's GeoPackage.
+- API GeoJSON is EPSG:4326. Tiles are EPSG:3857. Other CRSs are reprojected on import (by ogr2ogr, into staging).
+- DB connection tolerance: **1 cm**. The DB rewrites Pipe endpoints to the exact Node coordinate. UI snapping is about **10 px**.
+
+## Editing pipeline
+
+1. The browser snaps (our snapping module behind terra-draw's synchronous `toCustom`, flatbush over GeoJSON loaded for the viewport bbox in Edit Mode). It sends **intents**, never split or merged geometry.
+2. `api/` opens a transaction, runs `SET LOCAL app.user`, and calls the operation. For a free Pipe endpoint, it creates a Junction in the same transaction.
+3. `db/` triggers enforce the rules. Splits, merges and Customer reassignment happen there.
+4. Every write returns a **change set**: `{created, updated, deleted}` per layer, with features and their new `version`.
+5. A rejected write raises a **rule code** in `DETAIL`. `api/` maps it to HTTP **422** `{rule, message, feature_ids}`, except `STALE_VERSION`, which maps to **409**. The full code catalogue is in [schema.md § Rule codes](schema.md#rule-codes).
+
+Optimistic locking, audit and Asset Codes are in [schema.md](schema.md).
+
+## API
+
+Django Ninja produces a typed OpenAPI document. `web/` uses a client generated from it. Auth uses same-origin cookie sessions (no JWT). Roles are Django groups `admin`, `editor` and `viewer`, enforced on every endpoint. Endpoint names below are indicative. The slice that builds an endpoint fixes its final path in the OpenAPI document.
+
+| Endpoint | Roles | Purpose |
+|---|---|---|
+| `GET /api/{layer}/{id}` | all | One feature with derived values; `layer` ∈ pipes, nodes, customers, zones |
+| `GET /api/{layer}?bbox=` | editor, admin | GeoJSON for the snapping index in Edit Mode |
+| `POST /api/{layer}` | editor, admin | Create (Pipe, Node, Customer). Returns a change set |
+| `PATCH /api/{layer}/{id}` | editor, admin | Attributes and/or geometry; body carries `version`. Returns a change set |
+| `DELETE /api/{layer}/{id}?version=` | editor, admin | Delete; a Node delete auto-merges or replaces with a Junction. Returns a change set |
+| `POST /api/pipes/{id}/insert-node` | editor, admin | Split a Pipe with a new Node of the given type at a point |
+| `POST /api/customers/move-to-nearest` | editor, admin | Move a Pipe's Customers to the nearest eligible Pipe, then retry the original operation (50 m limit) |
+| `GET /api/{layer}/{id}/history` | all | Edit History of a feature |
+| `POST /api/analysis/isolation` | all | `{pipe_id, failed_valve_ids[]}` → `{valves, isolated_pipes, unsupplied_pipes, customers}` |
+| `POST /api/analysis/trace` | all | `{feature, direction: upstream\|downstream}` |
+| `GET /api/search?q=&limit=` | all | `network.search()`; lat/lon paste is handled in the browser |
+| `GET /api/reports/{name}?…&format=xlsx` | all | Generic endpoint over a whitelisted registry (name → `db/` function + allowed params) |
+| `POST /api/validation` | editor, admin | `network.validation_report()` |
+| `POST /api/export` | all | Header Export (layers, scope, filters, GPKG/XLSX); written to `export_log` |
+| `POST /api/export/table` | all | XLSX of a dock table (including the multi-sheet isolation export); written to `export_log` |
+| `GET /tiles/{layer}/{z}/{x}/{y}.pbf` | all | Calls `network.tile_<layer>(z, x, y)`; no cache |
+| `/admin/` | admin | Django admin: users, groups, password reset, Golongan Tarif, read-only `export_log` |
+| `GET /healthz` | none | API + DB check; backs the Compose healthcheck |
+
+## Tiles and basemap
+
+- One `STABLE` tile function per layer in `db/` with the Martin-compatible signature `tile_<layer>(z, x, y)`. A Django view serves them, so auth needs no extra work. There is **no tile cache**, so edits appear on the next pan or zoom.
+- Zoom gating: Zones always, Transmission/Primary Pipes from z12, all Pipes and Nodes from z14, Customers and Service Pipes from z15. At most 500 KB gzip per tile.
+- Tile properties: id, version, and every filter field (see [ui.md § Filters](ui.md#filters)) as short codes. Customer name and address are never in tiles.
+- Basemaps (OSM, Esri World Imagery) are fetched by the browser directly from the providers. URLs and attribution live in `styles/`. There is no proxy.
+- The Martin swap (behind Caddy/nginx `auth_request`, cache off) is a post-MVP option, triggered only by the Performance slice.
+
+## Compose services
+
+| Service | Image | Notes |
+|---|---|---|
+| `db` | own, FROM postgis/postgis + PGDG pgRouting | Port not published by default; optional LAN bind via `.env` |
+| `api` | own (uv, gunicorn, GDAL) | Runs `dbmate up` and Django migrations at start |
+| `proxy` | Caddy | TLS: Let's Encrypt or `tls internal` via one `.env` switch; serves `web/` build |
+| `backup` | own (pg_dump + cron/loop) | Nightly `pg_dump -Fc` to a mounted host dir, retention 7/4/12 |
+
+There is no Martin, Redis or worker in the MVP.
+
+## Tests
+
+- `db/`: pytest + psycopg against a real PostGIS, with hand-made SQL network fixtures. This is the foundation of the suite. **Every rule code has a test** that proves the rejection.
+- `api/`: permissions per role, error mapping (422/409), change sets, against the same DB with no mocks.
+- `web/`: Vitest for units (snapping module, filter-spec → MapLibre expression). A few Playwright end-to-end tests on the Karawaci dataset.
+- `generator/`: pytest for determinism (same seed → same checksum) and for "passes every DB rule" (load into a scratch DB).
+- A slice is done when every layer it touches is green in CI.
+
+## Data flow for datasets
+
+- `just gen-data [--area karawaci|kota-tangerang] [--seed N]` writes one GeoPackage (see [dummy-data.md](dummy-data.md)).
+- The Karawaci GeoPackage is published as a **GitHub Release asset** (ODbL, with OSM attribution). Its checksum is committed, and `just fetch-data` downloads and verifies it. CI never calls Overpass. When the generator changes, the dataset release version is bumped.
+- `just load-data [--replace] <file.gpkg>` goes ogr2ogr → `staging` → `network.load_from_staging()` (see [dummy-data.md § Load](dummy-data.md#load)).
+
+## Operations
+
+- `just up`: start the stack. `just upgrade`: backup → pull/build → migrate → restart.
+- `just restore <file>`: restore into an empty DB. An automated test runs backup → restore into a scratch DB and checks row counts and `validation_report()`. The ops doc describes a quarterly manual drill.
+- `just db-user add <username> editor|viewer` / `just db-user drop <username>`: a login role in `network_editor`/`network_viewer` with a random password printed once. The username must equal the Django username.
+- `just load-data --replace` and `just upgrade` take a backup first.
+- App login: Django password validators (minimum 10 characters), django-axes (5 failures → 15 min per user+IP), sessions 8 h idle / 12 h max. No MFA, self-signup or email reset.
+- `export_log` is purged after 2 years by a scheduled job in the `backup` service.
+- Logs go to Docker stdout with `json-file` rotation. There is no monitoring stack.
+- The ops doc (`deploy/OPERATIONS.md`) covers install, TLS modes and root-CA install on staff PCs, DB access (LAN bind or SSH tunnel), backups and the off-server copy, restore drill, upgrade, and DB logins.
