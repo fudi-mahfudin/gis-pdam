@@ -6,7 +6,7 @@ from typing import Any
 
 from shapely.geometry import Point
 
-from pdam_generator import customer_attrs, customers, findings, gpkg, strays
+from pdam_generator import customer_attrs, customers, findings, gpkg, siting, strays
 from pdam_generator.areas import Area
 from pdam_generator.customer_layers import customer_layers
 from pdam_generator.layers import attribution, layers
@@ -26,10 +26,11 @@ def generate(doc: dict[str, Any], area: Area, seed: int, out: Path) -> None:
     abandon_and_replace(network, [k.polygon for k in extract.kelurahan], rng)
     services = customers.connect(network, extract, area.customers, rng)
     locator = ZoneLocator(extract.kelurahan)
-    findings.seed_tees(network, services, locator, rng)
+    ground = siting.Ground(extract)
+    findings.seed_tees(network, services, locator, ground, rng)
     split_at_tees(network, services.tees)
     customers.attach_direct(network)
-    strays.seed(network, locator, rng)
+    strays.seed(network, locator, ground, rng)
     customers.size_service_pipes(network)
     zone_of = [locator.zone(Point(c.xy)) for c in network.customers]
     snapshot_year = int(area.snapshot[:4])

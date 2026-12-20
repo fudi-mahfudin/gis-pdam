@@ -18,12 +18,17 @@ from shapely.geometry import LineString, Point
 from pdam_generator.layout import rounded
 from pdam_generator.model import Customer, Finding, Network
 from pdam_generator.service import END_SETBACK_M, Services
+from pdam_generator.siting import Ground
 from pdam_generator.zoning import ZoneLocator
 
 STUB_M = 12.0
 REACH_M = (5.0, 18.0)  # how far from the tee the crossing (Pipe or boundary) may lie
 BEYOND_M = 6.0
 POSITIONS = (0.5, 0.4, 0.6, 0.3, 0.7)
+# The Transmission Pipe can run through excluded landuse for most of its length, so its
+# whole length is tried, every few metres, middle first.
+TRANSMISSION_STEP_M = 5.0
+TEE_INSIDE_M = 1.0
 ANGLES = (90.0, -90.0, 45.0, -45.0, 135.0, -135.0)
 MERGEABLE_COUNT = 2
 MERGEABLE_MIN_M = 60.0
@@ -48,14 +53,20 @@ class Stub:
 
 class Seeder:
     def __init__(
-        self, net: Network, services: Services, locator: ZoneLocator, rng: random.Random
+        self,
+        net: Network,
+        services: Services,
+        locator: ZoneLocator,
+        ground: Ground,
+        rng: random.Random,
     ) -> None:
         self.net, self.services, self.locator, self.rng = net, services, locator, rng
+        self.ground = ground
         self.reserved: set[int] = set()  # Pipes a finding depends on: never split
 
-    def _stubs(self, parent: int) -> Iterator[Stub]:
+    def _stubs(self, parent: int, fractions: tuple[float, ...] = POSITIONS) -> Iterator[Stub]:
         line = self.services.lines[parent]
-        for fraction in POSITIONS:
+        for fraction in fractions:
             tee = self.services.tee_point(parent, line.interpolate(line.length * fraction))
             if tee is None:
                 return
@@ -75,10 +86,11 @@ class Seeder:
     def _build(
         self, stub: Stub, length: float, crossing: frozenset[int] = frozenset()
     ) -> int | None:
-        """The Service Pipe of `stub`, `length` long, with its Customer beyond its end."""
-        if not self.services.clear(stub.ray(length), crossing):
-            return None
+        """The Service Pipe of `stub`, `length` long, with its Customer beyond its end, where
+        a frontage Customer could stand (no building, no excluded landuse)."""
         end = stub.at(length + END_SETBACK_M)
+        if not self.ground.open(end) or not self.services.clear(stub.ray(length), crossing):
+            return None
         zone = next((i for i, p in enumerate(self.locator.polygons) if p.contains(end)), None)
         pipe = self.services.add(stub.parent, stub.tee, stub.at(length), zone, self.rng)
         self.net.customers.append(Customer(rounded(end), zone, pipe))
@@ -93,13 +105,22 @@ class Seeder:
         self.rng.shuffle(pipes)
         return pipes
 
+    def _deep_inside(self, stub: Stub) -> bool:
+        """Whether the tee lies TEE_INSIDE_M inside a Zone, so both pieces of the split
+        Transmission Pipe keep some length in it (else one is a check 2 finding of its own)."""
+        return any(p.buffer(-TEE_INSIDE_M).contains(stub.tee) for p in self.locator.polygons)
+
     def service_off_transmission(self) -> list[Finding]:
         """Check 1: a Service Pipe tapped off the Transmission Pipe inside the Zones."""
         for parent, pipe in enumerate(self.net.pipes):
             if pipe.spec.pipe_class != "Transmission":
                 continue
-            for stub in self._stubs(parent):
+            steps = max(int(self.services.lines[parent].length // TRANSMISSION_STEP_M), 1)
+            fractions = sorted((i / steps for i in range(steps + 1)), key=lambda f: abs(f - 0.5))
+            for stub in self._stubs(parent, tuple(fractions)):
                 if self._inside(stub.ray(STUB_M + 2 * END_SETBACK_M)) is None:
+                    continue
+                if not self._deep_inside(stub):
                     continue
                 made = self._build(stub, STUB_M)
                 if made is not None:
@@ -182,9 +203,11 @@ class Seeder:
         return found
 
 
-def seed_tees(net: Network, services: Services, locator: ZoneLocator, rng: random.Random) -> None:
+def seed_tees(
+    net: Network, services: Services, locator: ZoneLocator, ground: Ground, rng: random.Random
+) -> None:
     """Add the tee findings to `net` (and their tees to `services`) before the split."""
-    seeder = Seeder(net, services, locator, rng)
+    seeder = Seeder(net, services, locator, ground, rng)
     net.findings += [
         *seeder.service_off_transmission(),
         *seeder.crossing(),
