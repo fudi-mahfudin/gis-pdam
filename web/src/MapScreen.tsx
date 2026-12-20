@@ -1,27 +1,28 @@
 import { useState } from "react";
-import { api, type Session } from "./api/client";
+import type { Session } from "./api/client";
+import { ResultsDock, useDock } from "./dock/ResultsDock";
 import { FeatureSection } from "./feature/FeatureSection";
-import { BasemapPicker } from "./map/BasemapPicker";
-import { LayerFilters } from "./map/LayerFilters";
+import { Header } from "./Header";
 import { LAYER_GROUPS, type LayerGroup } from "./map/layers";
-import { LayersLegend } from "./map/LayersLegend";
+import { LayersSection } from "./map/LayersSection";
 import { NetworkMap } from "./map/NetworkMap";
 import type { Selection } from "./map/selection";
 import type { Basemap } from "./map/style";
 import { useFilters } from "./map/useFilters";
-import { strings } from "./strings";
+import { reportTab, zoneOptions } from "./reports/reportTab";
 
 interface Props {
   session: Session;
   onSignedOut: () => void;
 }
 
-/** The main screen: header, left sidebar and the full-width map (docs/spec/ui.md § Layout). */
+/** The main screen: header, left sidebar, the map and the results dock (docs/spec/ui.md § Layout). */
 export function MapScreen({ session, onSignedOut }: Props) {
   const [basemap, setBasemap] = useState<Basemap>("osm");
   const [selection, setSelection] = useState<Selection | null>(null);
   const [shown, setShown] = useState<ReadonlySet<LayerGroup>>(() => new Set(LAYER_GROUPS));
   const { catalogue, specs, setSpec, layerFilters } = useFilters();
+  const dock = useDock();
 
   function toggle(group: LayerGroup) {
     setShown((current) => {
@@ -31,31 +32,28 @@ export function MapScreen({ session, onSignedOut }: Props) {
     });
   }
 
-  async function signOut() {
-    await api.POST("/api/auth/logout");
-    onSignedOut();
-  }
-
   return (
     <div className="screen">
-      <header className="header">
-        <span className="logo">{strings.appName}</span>
-        <span className="spacer" />
-        <span className="user" data-testid="current-user">
-          {session.username} · {strings.roles[session.role]}
-        </span>
-        <button type="button" onClick={() => void signOut()}>
-          {strings.header.logout}
-        </button>
-      </header>
+      <Header
+        session={session}
+        onSignedOut={onSignedOut}
+        specs={specs}
+        zones={zoneOptions(catalogue)}
+        onReport={(report) => {
+          dock.open(reportTab(report));
+        }}
+      />
       <aside className="sidebar">
         <FeatureSection selection={selection} />
-        <section aria-label={strings.layers.title}>
-          <h2>{strings.layers.title}</h2>
-          <LayersLegend shown={shown} onToggle={toggle} />
-          {catalogue && <LayerFilters catalogue={catalogue} specs={specs} onChange={setSpec} />}
-          <BasemapPicker value={basemap} onChange={setBasemap} />
-        </section>
+        <LayersSection
+          shown={shown}
+          onToggle={toggle}
+          catalogue={catalogue}
+          specs={specs}
+          onFilter={setSpec}
+          basemap={basemap}
+          onBasemap={setBasemap}
+        />
       </aside>
       <NetworkMap
         basemap={basemap}
@@ -64,6 +62,7 @@ export function MapScreen({ session, onSignedOut }: Props) {
         selection={selection}
         onSelect={setSelection}
       />
+      <ResultsDock {...dock} />
     </div>
   );
 }
