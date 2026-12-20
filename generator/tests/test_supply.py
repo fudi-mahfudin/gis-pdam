@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from tests.gpkg_reader import read_layer
+from tests.manifest import manifest
 from tests.network_reader import NetworkLayers, read_network
 
 
@@ -53,10 +54,13 @@ def test_every_in_service_pipe_is_supplied(gpkg: Path) -> None:
     """Stronger than the acceptance line: no unintended validation check 5 findings."""
     network = read_network(gpkg)
     supplied = supplied_pipes(network)
+    deliberate = manifest(gpkg, "UNSUPPLIED_PIPE")
     unsupplied = [
         p["asset_code"]
         for p in network.pipes
-        if p["asset_status"] == "In Service" and p["asset_code"] not in supplied
+        if p["asset_status"] == "In Service"
+        and p["asset_code"] not in supplied
+        and ("pipes", p["asset_code"]) not in deliberate
     ]
     assert unsupplied == []
 
@@ -85,8 +89,11 @@ def test_pipes_change_zone_only_at_a_closed_valve_or_bulk_meter(gpkg: Path) -> N
     by under 3 m is not a crossing."""
     network = read_network(gpkg)
     zones = read_layer(gpkg, "zones")
+    deliberate = manifest(gpkg, "OPEN_ZONE_BOUNDARY")
     zones_at: dict[str, set[str]] = defaultdict(set)
     for pipe in network.pipes:
+        if ("pipes", pipe["asset_code"]) in deliberate:
+            continue
         inside = set()
         for zone in zones:
             hit = pipe["geom"].intersection(zone["geom"])

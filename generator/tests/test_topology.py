@@ -5,6 +5,7 @@ from pathlib import Path
 
 from shapely import STRtree
 
+from tests.manifest import manifest
 from tests.network_reader import read_network
 
 # schema.md § Node: (minimum, maximum) Pipes per node type.
@@ -31,7 +32,10 @@ def test_every_pipe_endpoint_is_exactly_its_start_and_end_node(gpkg: Path) -> No
 def test_node_degrees_match_their_type(gpkg: Path) -> None:
     network = read_network(gpkg)
     degree = network.degree()
+    orphans = manifest(gpkg, "NODE_WITHOUT_PIPES")
     for code, node in network.nodes.items():
+        if ("nodes", code) in orphans:
+            continue
         low, high = DEGREE[node["node_type"]]
         assert degree[code] >= low, (code, degree[code])
         assert high is None or degree[code] <= high, (code, degree[code])
@@ -57,18 +61,23 @@ def test_nodes_sit_apart(gpkg: Path) -> None:
 
 
 def test_pipes_cross_only_at_nodes(gpkg: Path) -> None:
-    """No unintended validation check 3 findings: S4 seeds the deliberate ones."""
+    """No unintended validation check 3 findings: the deliberate ones are in the manifest."""
     pipes = read_network(gpkg).pipes
+    deliberate = manifest(gpkg, "PIPE_CROSSING")
     lines = [p["geom"] for p in pipes]
     tree = STRtree(lines)
     for i, line in enumerate(lines):
         for j in tree.query(line, predicate="crosses"):
+            pair = {("pipes", pipes[i]["asset_code"]), ("pipes", pipes[int(j)]["asset_code"])}
+            if pair <= deliberate:
+                continue
             raise AssertionError(f"{pipes[i]['asset_code']} crosses {pipes[int(j)]['asset_code']}")
 
 
 def test_degree_two_junctions_join_pipes_that_differ(gpkg: Path) -> None:
     """No unintended validation check 8 findings (identical Pipes that should be merged)."""
     network = read_network(gpkg)
+    deliberate = manifest(gpkg, "MERGEABLE_JUNCTION")
     keys = ("pipe_class", "distribution_order", "material", "nominal_diameter_mm", "asset_status")
     at: dict[str, list[tuple[object, ...]]] = {}
     for pipe in network.pipes:
@@ -76,4 +85,6 @@ def test_degree_two_junctions_join_pipes_that_differ(gpkg: Path) -> None:
             at.setdefault(end, []).append(tuple(pipe[k] for k in keys))
     for code, attrs in at.items():
         if network.nodes[code]["node_type"] == "Junction" and len(attrs) == 2:
+            if ("nodes", code) in deliberate:
+                continue
             assert attrs[0] != attrs[1], code

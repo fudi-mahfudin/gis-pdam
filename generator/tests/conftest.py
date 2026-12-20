@@ -10,7 +10,8 @@ import pytest
 from pyproj import Transformer
 
 from pdam_generator.areas import KARAWACI, Area
-from pdam_generator.fetch import extract_path
+from pdam_generator.fetch import extract_paths, read_pinned
+from pdam_generator.osm import Extract, read_extract
 from tests import osm_fixture
 
 GENERATOR = Path(__file__).parent.parent
@@ -27,6 +28,9 @@ def fixture_area() -> Area:
         source_lonlat=(lon, lat),
         snapshot=KARAWACI.snapshot,
         extract_sha256="",
+        context_sha256="",
+        customers=osm_fixture.CUSTOMERS,
+        nomor_prefix="FIX",
     )
 
 
@@ -70,7 +74,7 @@ def run_karawaci(out: Path, seed: int) -> Path:
 
 @pytest.fixture(scope="session")
 def karawaci_gpkg(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    if not extract_path(KARAWACI).exists():
+    if not all(path.exists() for path in extract_paths(KARAWACI)):
         pytest.skip("pinned Karawaci OSM extract not present: run `just fetch-osm`")
     return run_karawaci(tmp_path_factory.mktemp("gen") / "karawaci.gpkg", SEED)
 
@@ -79,3 +83,22 @@ def karawaci_gpkg(tmp_path_factory: pytest.TempPathFactory) -> Path:
 def gpkg(request: pytest.FixtureRequest) -> Path:
     """Each dataset in turn, for the invariants that hold for every area."""
     return Path(request.getfixturevalue(f"{request.param}_gpkg"))
+
+
+@pytest.fixture(scope="session")
+def fixture(fixture_osm: Path, fixture_gpkg: Path) -> tuple[Path, Extract]:
+    """The fixture GeoPackage with the OSM input it was generated from."""
+    doc = json.loads(fixture_osm.read_text())
+    return fixture_gpkg, read_extract(doc, osm_fixture.KECAMATAN_RELATION)
+
+
+@pytest.fixture(scope="session")
+def karawaci(karawaci_gpkg: Path) -> tuple[Path, Extract]:
+    return karawaci_gpkg, read_extract(read_pinned(KARAWACI), KARAWACI.kecamatan_relation)
+
+
+@pytest.fixture(scope="session", params=["fixture", "karawaci"])
+def dataset(request: pytest.FixtureRequest) -> tuple[Path, Extract]:
+    """Each dataset with its OSM input, for the invariants that hold for every area."""
+    result: tuple[Path, Extract] = request.getfixturevalue(request.param)
+    return result

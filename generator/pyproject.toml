@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Seeded generator for the synthetic PDAM network (Staging Contract GeoPackage)"
 requires-python = ">=3.13,<3.14"
 dependencies = [
+    "faker>=40.83.0",
     "pyproj>=3.7",
     "shapely>=2.1",
     "truststore>=0.10",

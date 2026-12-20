@@ -2,11 +2,10 @@
 
 import argparse
 import hashlib
-import json
 from pathlib import Path
 
 from pdam_generator.areas import AREAS
-from pdam_generator.fetch import extract_path
+from pdam_generator.fetch import extract_paths, read_pinned
 from pdam_generator.generate import generate
 
 DEFAULT_SEED = 20261220
@@ -20,14 +19,15 @@ def main() -> None:
     parser.add_argument("--out", type=Path, help="default: generator/out/<area>.gpkg")
     args = parser.parse_args()
     area = AREAS[args.area]
-    source = extract_path(area)
-    if not source.exists():
-        raise SystemExit(f"{source} is missing: run `just fetch-osm` first")
-    data = source.read_bytes()
-    if hashlib.sha256(data).hexdigest() != area.extract_sha256:
-        raise SystemExit(f"{source} does not match the pinned snapshot checksum")
+    missing = [str(p) for p in extract_paths(area) if not p.exists()]
+    if missing:
+        raise SystemExit(f"{', '.join(missing)} missing: run `just fetch-osm` first")
+    try:
+        doc = read_pinned(area)
+    except ValueError as error:
+        raise SystemExit(str(error)) from error
     out = args.out or OUT_DIR / f"{area.name}.gpkg"
-    generate(json.loads(data), area, args.seed, out)
+    generate(doc, area, args.seed, out)
     print(f"{out}  sha256 {hashlib.sha256(out.read_bytes()).hexdigest()}")
 
 
