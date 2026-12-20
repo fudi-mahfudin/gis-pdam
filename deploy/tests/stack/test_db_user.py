@@ -8,9 +8,9 @@ LAST_EDIT_OF_ZN01 = """
 SELECT tx.actor, tx.operation
 FROM network.audit_log AS log
 JOIN network.audit_tx AS tx ON tx.txid = log.txid
-WHERE log."table" = 'zones'
+WHERE log.table_name = 'zones'
   AND log.feature_id = (SELECT id FROM network.zones WHERE code = 'ZN-01')
-ORDER BY log.at DESC
+ORDER BY log.id DESC
 LIMIT 1;
 """
 

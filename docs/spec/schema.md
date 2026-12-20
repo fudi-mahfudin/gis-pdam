@@ -29,7 +29,7 @@ Every Node has: **Asset Code** (unique per type), node type, point geometry, **A
 
 ### Pipe
 
-**Asset Code** (`PIP-`), line geometry, **Start Node → Node**, **End Node → Node**, **Pipe Class** (Transmission / Distribution / Service), **Distribution Order** (Primary / Secondary / Tertiary / Pelayanan; required when Pipe Class is Distribution, empty otherwise), **Material** (PVC, HDPE, DCIP, Steel, GIP, ACP, Unknown), **Nominal Diameter** (mm, a coded list of standard sizes from 15 to 800; the schema slice fixes the exact list, and it must cover every size the generator emits), **Asset Status**, Installation Year (nullable), Length (derived, m), Legacy Code, Notes.
+**Asset Code** (`PIP-`), line geometry, **Start Node → Node**, **End Node → Node**, **Pipe Class** (Transmission / Distribution / Service), **Distribution Order** (Primary / Secondary / Tertiary / Pelayanan; required when Pipe Class is Distribution, empty otherwise), **Material** (PVC, HDPE, DCIP, Steel, GIP, ACP, Unknown), **Nominal Diameter** (mm, a coded list of standard sizes from 15 to 800: 15, 20, 25, 32, 40, 50, 63, 75, 90, 100, 110, 150, 160, 200, 225, 250, 300, 315, 350, 400, 450, 500, 600, 700, 800; fixed by S2, and it covers every size the generator emits), **Asset Status**, Installation Year (nullable), Length (derived, m), Legacy Code, Notes.
 
 No elevation, roughness or pressure is stored. Hydraulic modelling is out of scope.
 
@@ -47,6 +47,12 @@ Code, name, polygon, **Supply Zone** (text label, e.g. "Zona 2"). One level only
 
 Code, name, **Kelompok** (I / II / III / Khusus). It is seeded by migration with the Tirta Benteng codes (Perwal 70/2022): S1, S2, R1 (I); R2, R3, R4, R5 (II); IP, N1, N2, N3, N4, IND, BSH (III); K (Khusus). No prices are stored. Admins edit it in Django admin.
 
+### Coded values and attribute storage (fixed by S2)
+
+- Coded values are stored as the exact words of this spec (`In Service`, `Air Release`, `Temporarily Closed`, `½"`, …) and listed in `network.coded_values (domain, value, sort_order)`. Clients read the lists from there. The Staging Contract uses the same words.
+- Nodes are one table, `network.nodes`, with a `node_type` column. A type-specific attribute set on another node type (e.g. a Junction with a Valve Kind) is `INVALID_VALUE`. On a Valve, Valve Kind, Normal Position and Operable are required (analysis needs them); every other type-specific attribute is optional.
+- Required coded attributes: Node type and Asset Status (Nodes); Pipe Class, Material, Nominal Diameter and Asset Status (Pipes); Customer Status (Customers); Kelompok (Golongan Tarif). A missing one is `INVALID_VALUE`. Golongan Tarif, Name and Address are optional on a Customer.
+
 ## Relationships
 
 - Pipe → Start Node, End Node (required, many-to-one).
@@ -57,8 +63,8 @@ Code, name, **Kelompok** (I / II / III / Khusus). It is seeded by migration with
 ## Integrity rules (enforced in the DB)
 
 1. Two Pipes connect only through a shared Node. Crossing Pipes without a Node are **allowed** (they are at different depths) and are reported by validation check 3.
-2. Every Pipe endpoint coincides (1 cm tolerance) with its Start or End Node, and the DB rewrites the endpoint to the exact Node coordinate. An endpoint with no Node is rejected. Through the API, a free endpoint first gets an auto-created Junction in the same transaction.
-3. Node degree as in the table above. A tee is always a Junction, and a Valve is never at a tee.
+2. Every Pipe endpoint coincides (1 cm tolerance) with its Start or End Node, and the DB rewrites the endpoint to the exact Node coordinate. An endpoint with no Node is rejected. A Pipe written with no Start or End Node id (e.g. digitised in QGIS) takes the Node within 1 cm of that endpoint. Through the API, a free endpoint first gets an auto-created Junction in the same transaction.
+3. Node degree as in the table above. A tee is always a Junction, and a Valve is never at a tee. The DB enforces the **maximum** (Hydrant 1; Valve, Bulk Meter, Pump 2) on every Pipe write and on a change of node type. The minimum is not enforced, since a Node may be left with fewer Pipes for a while; validation check 7 reports Nodes with no Pipes.
 4. **Split:** placing a Valve, Bulk Meter, Pump or Junction on a Pipe (or ending a new Pipe on one) splits that Pipe at the point. The **longer piece keeps the original id and Asset Code**, and the shorter piece gets a new one. Each Customer on the Pipe moves to the nearer piece.
 5. **Merge:**
    - Deleting a degree-2 Node merges its two Pipes if Pipe Class, Distribution Order, Material, Nominal Diameter and Asset Status all match. Customers move to the merged Pipe.
@@ -69,7 +75,7 @@ Code, name, **Kelompok** (I / II / III / Khusus). It is seeded by migration with
 9. Coded-value domains apply to every enumeration above. Distribution Order is required for exactly the Distribution Pipes.
 10. Deleting a Node of degree ≥ 3, or the Node at a dead end, is rejected. Delete the Pipe first. Deleting a Pipe also deletes any Junction it leaves with no Pipes. Other orphaned Node types stay, and validation check 7 reports them.
 11. **Optimistic locking:** a write through the API carries the `version` the client saw, and a mismatch is rejected. Topology operations lock the rows they touch with `SELECT … FOR UPDATE` and check the target Pipe's `version`.
-12. Asset Codes are generated by the DB from one sequence per type (prefix + 6 digits) and are read-only in the form.
+12. Asset Codes are generated by the DB from one sequence per type (prefix + 6 digits) and are read-only in the form. A write that supplies an Asset Code (the Load) keeps it; the Load must then move each sequence past the highest loaded code.
 
 ### Rule codes
 
@@ -98,16 +104,17 @@ The implementing slice may add codes. It adds each one to this table along with 
 
 ## Audit and logs
 
-- **`network.audit_log`** (`table`, `feature_id`, `op` I/U/D, `actor`, `at`, `txid`, `old jsonb`, `new jsonb`): written by one generic trigger on every `network` feature table. It **includes geometry**. `actor = coalesce(current_setting('app.user', true), current_user)`. It is append-only (`network_editor` has no UPDATE/DELETE on it) and kept forever.
-- **`network.audit_tx`** (`txid`, `actor`, `at`, `operation`, `source`): one row per transaction, labelling it (`insert-node`, `delete-pipe`, `edit`, `move-customers`, `load`, …, or `direct` for QGIS/DBeaver writes). A split therefore reads as one operation.
-- **Load:** one `audit_tx` with `operation = 'load'` and `source` = file name + SHA-256. Per-row audit is skipped through a session setting that only the loader role may set. Every loaded feature starts at `version = 1`.
+- **`network.audit_log`** (`table_name`, `feature_id`, `op` I/U/D, `actor`, `at`, `txid`, `old jsonb`, `new jsonb`): written by one generic trigger on every `network` feature table. It **includes geometry**. `actor = coalesce(nullif(current_setting('app.user', true), ''), current_user)`: a session that once set `app.user` reads `''`, not NULL, in later transactions. It is append-only (`network_editor` has no UPDATE/DELETE on it) and kept forever.
+- **`network.audit_tx`** (`txid`, `actor`, `at`, `operation`, `source`): one row per transaction, labelling it (`insert-node`, `delete-pipe`, `edit`, `move-customers`, `load`, …, or `direct` for QGIS/DBeaver writes). The writer names the operation with `set_config('app.operation', '<name>', true)`; unset means `direct`. A split therefore reads as one operation.
+- **Load:** one `audit_tx` with `operation = 'load'` and `source` = file name + SHA-256. Per-row audit is skipped through the setting `app.skip_audit = on`, which only the loader role may use: any other role writing with it set is rejected (`insufficient_privilege`). Every loaded feature starts at `version = 1`.
 - **`export_log`** (actor, at, kind header/table/report, layers or table name, scope, filters, row counts): kept separate from `audit_log` and purged after 2 years. Admin-only and read-only in Django admin.
 
 ## DB roles
 
 - `network_editor`: read/write on `network` feature tables (through the triggers), read on logs.
 - `network_viewer`: read only.
-- A loader role that may set the audit-skip setting and write `staging`.
+- `network_loader`: a member of `network_editor` that may set the audit-skip setting and write `staging`.
+- The audit triggers run as the writer, so `network_editor` has INSERT (never UPDATE or DELETE) on `audit_log` and `audit_tx`.
 - `api` connects with its own role. Personal logins for QGIS/DBeaver are members of `network_editor` or `network_viewer`, created by `just db-user`.
 
 ## Analysis semantics
