@@ -15,11 +15,12 @@ from typing import Any
 
 import psycopg
 from django.conf import settings
-from django.db import OperationalError, connection
+from django.db import OperationalError
 from django.db.backends.utils import CursorWrapper
 from django.http import HttpRequest
 
 from endpoints.rules import Rejection
+from network.calls import query_json
 
 TOO_LARGE = "EXPORT_TOO_LARGE"
 
@@ -84,20 +85,17 @@ class LogEntry:
 
 
 def log_export(request: HttpRequest, entry: LogEntry) -> None:
-    """Record who exported what (US-29). export_log is not a feature table: no audit."""
-    with connection.cursor() as cursor:
-        cursor.execute(
-            "INSERT INTO network.export_log"
-            " (actor, kind, layers, table_name, format, scope, filters, row_counts)"
-            " VALUES (%s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s::jsonb)",
-            [
-                request.user.get_username(),
-                entry.kind,
-                entry.layers,
-                entry.table_name,
-                entry.format,
-                json.dumps(entry.scope),
-                json.dumps(entry.filters),
-                json.dumps(entry.row_counts),
-            ],
-        )
+    """Record who exported what (US-29) with `network.log_export()`."""
+    query_json(
+        "SELECT network.log_export(%s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s::jsonb)::text",
+        [
+            request.user.get_username(),
+            entry.kind,
+            entry.layers,
+            entry.table_name,
+            entry.format,
+            json.dumps(entry.scope),
+            json.dumps(entry.filters),
+            json.dumps(entry.row_counts),
+        ],
+    )

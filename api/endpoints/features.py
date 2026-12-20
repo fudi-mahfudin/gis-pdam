@@ -22,19 +22,18 @@ from endpoints.feature_schemas import (
     PipeDetail,
     ZoneDetail,
 )
+from network.calls import query_json
 
 router = Router(tags=["features"], auth=Roles(*ALL_ROLES))
 
 
 def feature(layer: str, feature_id: int) -> dict[str, Any]:
     """`network.feature(layer, id)`, or 404 if there is no such feature."""
-    with connection.cursor() as cursor:
-        cursor.execute("SELECT network.feature(%s, %s)", [layer, feature_id])
-        row = cursor.fetchone()
-    if row is None or row[0] is None:
+    body: dict[str, Any] | None = query_json(
+        "SELECT network.feature(%s, %s)::text", [layer, feature_id]
+    )
+    if body is None:
         raise HttpError(404, f"No {layer} feature {feature_id}.")
-    # Django's psycopg setup hands jsonb over as text.
-    body: dict[str, Any] = json.loads(row[0])
     return body
 
 

@@ -1,14 +1,13 @@
 """The filter fields per layer, for the Filter sections of Layers & legend (ui.md § Filters)."""
 
-import json
 from typing import Any, Literal
 
-from django.db import connection
 from django.http import HttpRequest
 from ninja import Router, Schema
 
 from accounts.auth import Roles
 from accounts.roles import ALL_ROLES
+from network.calls import query_json
 
 router = Router(tags=["filters"])
 
@@ -38,8 +37,4 @@ def filter_fields(request: HttpRequest) -> Any:
     Keys are the filter layers (pipes, valves, junctions, hydrants, bulk_meters, pumps,
     reservoirs, sources, customers), each with its fields in display order. Roles: all.
     """
-    with connection.cursor() as cursor:
-        # Django hands jsonb back as text.
-        cursor.execute("SELECT network.filter_options()::text")
-        row = cursor.fetchone()
-    return json.loads(row[0]) if row else {}
+    return query_json("SELECT network.filter_options()::text") or {}

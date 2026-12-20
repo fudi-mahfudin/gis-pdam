@@ -10,6 +10,15 @@ from typing import Any, Literal
 from ninja import Schema
 
 
+# The query of a viewport read (no docstring: it would change the OpenAPI document).
+class Bbox(Schema):
+    bbox: str  # "west,south,east,north" in lon/lat
+
+    def bounds(self) -> list[float]:
+        """[west, south, east, north]."""
+        return [float(v) for v in self.bbox.split(",")]
+
+
 class PipeProperties(Schema):
     id: int
     version: int

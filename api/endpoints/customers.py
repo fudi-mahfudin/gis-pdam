@@ -3,11 +3,10 @@ Customers on a Pipe, and the move-to-nearest fix (US-13, US-15, US-16).
 
 `db/` checks rule 7 and the Customer rules, picks the nearest eligible Pipe and moves Customers
 (`network.create_customer`, `update_customer`, `delete_customer`, `nearest_pipe`,
-`pipe_customers`, `move_customers_to_nearest`). This module checks roles, runs each write with
+`pipe_customers`, `move_customers_and_retry`). This module checks roles, runs each write with
 `network_write` and serialises (ADR 0003).
 """
 
-import json
 from typing import Any
 
 from django.db import connection
@@ -24,18 +23,14 @@ from endpoints.customer_schemas import (
     MoveToNearest,
     NearestPipe,
     NewCustomer,
-    RetryDelete,
 )
-from endpoints.editing import EDITORS, WRITE_RESPONSES, bbox_features, change_set
+from endpoints.edit_schemas import Bbox
+from endpoints.editing import EDITORS, WRITE_RESPONSES, bbox_features
 from endpoints.rules import Rejection
+from network import calls
 from network.writes import network_write
 
 router = Router(tags=["editing"])
-TO_UTM = "ST_Transform(ST_SetSRID(ST_MakePoint(%s, %s), 4326), 32748)"
-
-
-class Bbox(Schema):
-    bbox: str  # "west,south,east,north" in lon/lat
 
 
 class LonLat(Schema):
@@ -49,7 +44,7 @@ def list_customers(request: HttpRequest, query: Query[Bbox]) -> Any:
 
     Roles: editor, admin.
     """
-    return bbox_features("customers", query.bbox)
+    return bbox_features("customers", query)
 
 
 @router.get(
@@ -63,7 +58,8 @@ def nearest_pipe(request: HttpRequest, query: Query[LonLat]) -> Any:
     Add Customer's pre-fill and the Reassign hint. Roles: editor, admin."""
     with connection.cursor() as cursor:
         cursor.execute(
-            f"SELECT pipe_id, asset_code, distance_m FROM network.nearest_pipe({TO_UTM}, NULL)",
+            "SELECT pipe_id, asset_code, distance_m"
+            f" FROM network.nearest_pipe({calls.POINT_UTM}, NULL)",
             [query.lon, query.lat],
         )
         row = cursor.fetchone()
@@ -76,11 +72,11 @@ def create_customer(request: HttpRequest, body: NewCustomer) -> Any:
     (e.g. NOMOR_SAMBUNGAN_TAKEN). Roles: editor, admin."""
     lon, lat = body.point
     with network_write(request.user.get_username(), "create-customer") as cursor:
-        cursor.execute(
-            f"SELECT network.create_customer(%s::jsonb, {TO_UTM})::text",
+        return calls.fetch_json(
+            cursor,
+            f"SELECT network.create_customer(%s::jsonb, {calls.POINT_UTM})::text",
             [body.attributes.model_dump_json(exclude_unset=True), lon, lat],
         )
-        return change_set(cursor)
 
 
 @router.post(
@@ -94,24 +90,12 @@ def move_to_nearest(request: HttpRequest, body: MoveToNearest) -> Any:
     the rejected delete or save of that Pipe, in one transaction: either both happen or
     neither. Returns the moved Customers and both change sets, or 422/409 with the rule code
     (NO_PIPE_NEARBY names the Customers too far from any Pipe). Roles: editor, admin."""
-    retry = body.retry
     with network_write(request.user.get_username(), "move-customers") as cursor:
-        cursor.execute("SELECT network.move_customers_to_nearest(%s)::text", [body.pipe_id])
-        moved = change_set(cursor)
-        if isinstance(retry, RetryDelete):
-            cursor.execute(
-                "SELECT network.delete_pipe(%s, %s)::text", [body.pipe_id, retry.version]
-            )
-        else:
-            cursor.execute(
-                "SELECT network.update_pipe(%s, %s, %s::jsonb, NULL)::text",
-                [
-                    body.pipe_id,
-                    retry.version,
-                    json.dumps(retry.attributes.model_dump(exclude_unset=True)),
-                ],
-            )
-        return {"moved": moved["moved"], "move": moved["change_set"], "retry": change_set(cursor)}
+        return calls.fetch_json(
+            cursor,
+            "SELECT network.move_customers_and_retry(%s, %s::jsonb)::text",
+            [body.pipe_id, body.retry.model_dump_json(exclude_unset=True)],
+        )
 
 
 def update_customer(request: HttpRequest, feature_id: int, body: CustomerPatch) -> Any:
@@ -121,19 +105,20 @@ def update_customer(request: HttpRequest, feature_id: int, body: CustomerPatch) 
     attrs = body.attributes.model_dump_json(exclude_unset=True) if body.attributes else "{}"
     lon, lat = body.point or (None, None)
     with network_write(request.user.get_username(), "edit") as cursor:
-        cursor.execute(
-            f"SELECT network.update_customer(%s, %s, %s::jsonb, {TO_UTM})::text",
+        return calls.fetch_json(
+            cursor,
+            f"SELECT network.update_customer(%s, %s, %s::jsonb, {calls.POINT_UTM})::text",
             [feature_id, body.version, attrs, lon, lat],
         )
-        return change_set(cursor)
 
 
 def delete_customer(request: HttpRequest, feature_id: int, version: int) -> Any:
     """Delete a Customer (`version` as seen). Returns the change set, or 422/409 with the rule
     code. Roles: editor, admin."""
     with network_write(request.user.get_username(), "delete-customer") as cursor:
-        cursor.execute("SELECT network.delete_customer(%s, %s)::text", [feature_id, version])
-        return change_set(cursor)
+        return calls.fetch_json(
+            cursor, "SELECT network.delete_customer(%s, %s)::text", [feature_id, version]
+        )
 
 
 def pipe_customers(request: HttpRequest, feature_id: int) -> Any:
@@ -141,10 +126,7 @@ def pipe_customers(request: HttpRequest, feature_id: int) -> Any:
 
     Roles: all.
     """
-    with connection.cursor() as cursor:
-        cursor.execute("SELECT network.pipe_customers(%s)::text", [feature_id])
-        row = cursor.fetchone()
-    return json.loads(row[0]) if row else []
+    return calls.pipe_customers(feature_id)
 
 
 def add_customer_routes(features: Router) -> None:

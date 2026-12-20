@@ -7,7 +7,6 @@ module only checks roles and parameters and serialises (CODING_STANDARDS.md § a
 import json
 from typing import Any, Literal
 
-from django.db import connection, transaction
 from django.http import HttpRequest
 from ninja import Field, Query, Router, Schema
 from ninja.errors import ValidationError
@@ -15,6 +14,7 @@ from ninja.errors import ValidationError
 from accounts.auth import Roles
 from accounts.roles import ALL_ROLES
 from endpoints.rules import Rejection
+from network.calls import query_json
 
 router = Router(tags=["reports"], auth=Roles(*ALL_ROLES))
 
@@ -59,15 +59,6 @@ class ReportParams(Schema):
     zone_id: int | None = None
 
 
-def _query(sql: str, params: list[Any]) -> Any:
-    # A savepoint, so a rejection leaves the request's connection usable.
-    with transaction.atomic(), connection.cursor() as cursor:
-        cursor.execute(sql, params)
-        row = cursor.fetchone()
-    # Django hands jsonb back as text.
-    return json.loads(row[0]) if row and row[0] is not None else None
-
-
 def _filters(text: str) -> str:
     try:
         json.loads(text)
@@ -82,7 +73,7 @@ def list_reports(request: HttpRequest) -> Any:
 
     Roles: all.
     """
-    return _query("SELECT network.report_options()::text", []) or []
+    return query_json("SELECT network.report_options()::text", []) or []
 
 
 @router.get("/{name}", response={200: Report, 422: Rejection}, operation_id="runReport")
@@ -96,7 +87,7 @@ def run_report(request: HttpRequest, name: ReportName, params: Query[ReportParam
         raise ValidationError(
             [{"loc": ["query", key], "msg": "unknown parameter"} for key in unknown]
         )
-    return _query(
+    return query_json(
         f"SELECT {REPORTS[name]}(%s, %s::jsonb, %s)::text",
         [params.group_by, _filters(params.filters), params.zone_id],
     )

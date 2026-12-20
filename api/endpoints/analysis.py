@@ -4,16 +4,15 @@ POST /api/analysis/isolation and `network.trace()` behind POST /api/analysis/tra
 The analysis itself lives in `db/` (ADR 0003); this module checks roles and serialises.
 """
 
-import json
 from typing import Any, Literal
 
-from django.db import connection, transaction
 from django.http import HttpRequest
 from ninja import Router, Schema
 
 from accounts.auth import Roles
 from accounts.roles import ALL_ROLES
 from endpoints.rules import Rejection
+from network import calls
 
 router = Router(tags=["analysis"], auth=Roles(*ALL_ROLES))
 
@@ -86,14 +85,7 @@ def isolate(request: HttpRequest, body: IsolationRequest) -> Any:
 
     422 FEATURE_NOT_FOUND if the Pipe no longer exists. Roles: all.
     """
-    # A rejection rolls back only this call, never the surrounding transaction.
-    with transaction.atomic(), connection.cursor() as cursor:
-        # Django hands jsonb back as text.
-        cursor.execute(
-            "SELECT network.isolate(%s, %s)::text", [body.pipe_id, body.failed_valve_ids]
-        )
-        row = cursor.fetchone()
-    return json.loads(row[0]) if row else {}
+    return calls.isolate(body.pipe_id, body.failed_valve_ids)
 
 
 class TracedFeature(Schema):
@@ -133,10 +125,4 @@ def trace(request: HttpRequest, body: TraceRequest) -> Any:
 
     422 FEATURE_NOT_FOUND if the feature no longer exists. Roles: all.
     """
-    with transaction.atomic(), connection.cursor() as cursor:
-        cursor.execute(
-            "SELECT network.trace(%s, %s, %s)::text",
-            [body.feature.layer, body.feature.id, body.direction],
-        )
-        row = cursor.fetchone()
-    return json.loads(row[0]) if row else {}
+    return calls.trace(body.feature.layer, body.feature.id, body.direction)

@@ -15,12 +15,12 @@ from typing import Any
 from django.http import HttpRequest
 from ninja import Router
 
-from endpoints.editing import EDITORS, WRITE_RESPONSES, change_set
+from endpoints.editing import EDITORS, WRITE_RESPONSES
 from endpoints.save_schemas import NodePatch, PipePatch, PlaceHydrant
+from network.calls import GEOJSON_UTM, POINT_UTM, fetch_json
 from network.writes import network_write
 
 TAGS = ["editing"]
-TO_UTM = "ST_Transform(ST_SetSRID({}, 4326), 32748)"
 
 
 def update_pipe(request: HttpRequest, feature_id: int, body: PipePatch) -> Any:
@@ -29,12 +29,11 @@ def update_pipe(request: HttpRequest, feature_id: int, body: PipePatch) -> Any:
     attrs = body.attributes.model_dump(exclude_unset=True) if body.attributes else {}
     geometry = body.geometry.model_dump_json() if body.geometry else None
     with network_write(request.user.get_username(), "edit") as cursor:
-        cursor.execute(
-            "SELECT network.update_pipe(%s, %s, %s::jsonb,"
-            f" {TO_UTM.format('ST_GeomFromGeoJSON(%s)')})::text",
+        return fetch_json(
+            cursor,
+            f"SELECT network.update_pipe(%s, %s, %s::jsonb, {GEOJSON_UTM})::text",
             [feature_id, body.version, json.dumps(attrs), geometry],
         )
-        return change_set(cursor)
 
 
 def update_node(request: HttpRequest, feature_id: int, body: NodePatch) -> Any:
@@ -43,20 +42,18 @@ def update_node(request: HttpRequest, feature_id: int, body: NodePatch) -> Any:
     attrs = body.attributes.model_dump(exclude_unset=True) if body.attributes else {}
     lon, lat = body.point or (None, None)
     with network_write(request.user.get_username(), "edit") as cursor:
-        cursor.execute(
-            "SELECT network.update_node(%s, %s, %s::jsonb,"
-            f" {TO_UTM.format('ST_MakePoint(%s, %s)')})::text",
+        return fetch_json(
+            cursor,
+            f"SELECT network.update_node(%s, %s, %s::jsonb, {POINT_UTM})::text",
             [feature_id, body.version, json.dumps(attrs), lon, lat],
         )
-        return change_set(cursor)
 
 
 def delete_pipe(request: HttpRequest, feature_id: int, version: int) -> Any:
     """Delete a Pipe (`version` as seen); a Junction it leaves with no Pipes goes too.
     Returns the change set, or 422/409 with the rule code. Roles: editor, admin."""
     with network_write(request.user.get_username(), "delete-pipe") as cursor:
-        cursor.execute("SELECT network.delete_pipe(%s, %s)::text", [feature_id, version])
-        return change_set(cursor)
+        return fetch_json(cursor, "SELECT network.delete_pipe(%s, %s)::text", [feature_id, version])
 
 
 def delete_node(request: HttpRequest, feature_id: int, version: int) -> Any:
@@ -64,19 +61,18 @@ def delete_node(request: HttpRequest, feature_id: int, version: int) -> Any:
     asset becomes a Junction. Returns the change set, or 422/409 with the rule code.
     Roles: editor, admin."""
     with network_write(request.user.get_username(), "delete-node") as cursor:
-        cursor.execute("SELECT network.delete_node(%s, %s)::text", [feature_id, version])
-        return change_set(cursor)
+        return fetch_json(cursor, "SELECT network.delete_node(%s, %s)::text", [feature_id, version])
 
 
 def place_hydrant(request: HttpRequest, feature_id: int, body: PlaceHydrant) -> Any:
     """Replace a dead-end Junction (`version` as seen) with a Hydrant; no split. Returns the
     change set, or 422/409 with the rule code. Roles: editor, admin."""
     with network_write(request.user.get_username(), "place-hydrant") as cursor:
-        cursor.execute(
+        return fetch_json(
+            cursor,
             "SELECT network.place_hydrant(%s, %s, %s::jsonb)::text",
             [feature_id, body.version, body.node.model_dump_json(exclude_none=True)],
         )
-        return change_set(cursor)
 
 
 def add_write_routes(router: Router) -> None:

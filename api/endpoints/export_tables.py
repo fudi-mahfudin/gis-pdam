@@ -5,16 +5,16 @@ the file holds what the database says, not what the browser sends.
 """
 
 import json
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Any, Literal
 
-from django.db import connection, transaction
 from django.utils import timezone
 from ninja import Field, Schema
 
 from endpoints.analysis import TracedFeature
 from endpoints.export_files import Sheet
 from endpoints.reports import REPORTS, ReportName
+from network import calls
 
 CUSTOMER_COLUMNS = (
     "nomor_sambungan", "name", "address", "golongan_tarif", "customer_status", "pipe", "lon", "lat",
@@ -83,14 +83,6 @@ type TableRequest = (
 )  # fmt: skip
 
 
-def query(sql: str, params: Sequence[Any]) -> Any:
-    """One jsonb value of a `db/` function (Django hands jsonb back as text)."""
-    with transaction.atomic(), connection.cursor() as cursor:
-        cursor.execute(sql, params)
-        row = cursor.fetchone()
-    return json.loads(row[0]) if row and row[0] is not None else None
-
-
 def picked(rows: list[dict[str, Any]], columns: Sequence[str]) -> list[list[Any]]:
     """`columns` of each row; `pipe` (a {id, asset_code} reference) as its Asset Code."""
     return [
@@ -108,7 +100,7 @@ def pipes_sheet(pipes: list[tuple[str, dict[str, Any]]]) -> Sheet:
 
 
 def isolation_sheets(body: IsolationTable, actor: str) -> list[Sheet]:
-    result = query("SELECT network.isolate(%s, %s)::text", [body.pipe_id, body.failed_valve_ids])
+    result = calls.isolate(body.pipe_id, body.failed_valve_ids)
     customers = customers_sheet("Affected Customers", result["customers"])
     pipes = pipes_sheet(
         [("isolated", p) for p in result["isolated_pipes"]]
@@ -118,7 +110,7 @@ def isolation_sheets(body: IsolationTable, actor: str) -> list[Sheet]:
         return [customers]
     if body.table == "isolation_pipes":
         return [pipes]
-    start = query("SELECT network.pipe_ref(%s)::text", [body.pipe_id])
+    start = calls.query_json("SELECT network.pipe_ref(%s)::text", [body.pipe_id])
     facts = [
         ("time", timezone.localtime().isoformat(timespec="seconds")),
         ("actor", actor),
@@ -133,8 +125,8 @@ def isolation_sheets(body: IsolationTable, actor: str) -> list[Sheet]:
     return [Sheet("Summary", ("item", "value"), facts), valves, customers, pipes]
 
 
-def report_sheets(body: ReportTable) -> list[Sheet]:
-    report = query(
+def report_sheets(body: ReportTable, actor: str) -> list[Sheet]:
+    report = calls.query_json(
         f"SELECT {REPORTS[body.name]}(%s, %s::jsonb, %s)::text",
         [body.group_by, json.dumps(body.filters), body.zone_id],
     )
@@ -146,43 +138,49 @@ def report_sheets(body: ReportTable) -> list[Sheet]:
     return [Sheet(body.name, columns, [*rows, total, *footer], count=len(rows))]
 
 
-def other_sheets(body: TableRequest) -> list[Sheet]:
-    if isinstance(body, TraceTable):
-        result = query(
-            "SELECT network.trace(%s, %s, %s)::text",
-            [body.feature.layer, body.feature.id, body.direction],
-        )
-        return [pipes_sheet([(body.direction, p) for p in result["pipes"]])]
-    if isinstance(body, SearchTable):
-        found = query(
-            "SELECT coalesce(jsonb_agg(to_jsonb(s)), '[]')::text FROM network.search(%s, 500) AS s",
-            [body.q],
-        )
-        columns: tuple[str, ...] = ("layer", "code", "label", "matched", "matched_value")
-        return [Sheet("Search results", columns, picked(found, columns))]
-    if isinstance(body, ValidationTable):
-        findings = query(
-            "SELECT coalesce(jsonb_agg(jsonb_build_object('check_code', v.check_code,"
-            " 'severity', v.severity, 'layer', v.feature ->> 'layer', 'code', v.feature ->> 'code',"
-            " 'message', v.message)), '[]')::text FROM network.validation_report() AS v",
-            [],
-        )
-        columns = ("check_code", "severity", "layer", "code", "message")
-        return [Sheet("Validation", columns, picked(findings, columns))]
-    if isinstance(body, PipeCustomersTable):
-        rows = query("SELECT network.pipe_customers(%s)::text", [body.pipe_id])
-        return [customers_sheet("Show Customers", rows)]
-    assert isinstance(body, MovedCustomersTable)
-    moved = query("SELECT network.moved_customer_rows(%s::bigint[])::text", [body.customer_ids])
+def trace_sheets(body: TraceTable, actor: str) -> list[Sheet]:
+    result = calls.trace(body.feature.layer, body.feature.id, body.direction)
+    return [pipes_sheet([(body.direction, p) for p in result["pipes"]])]
+
+
+def search_sheets(body: SearchTable, actor: str) -> list[Sheet]:
+    found = calls.query_json("SELECT network.search_rows(%s, 500)::text", [body.q])
+    columns = ("layer", "code", "label", "matched", "matched_value")
+    return [Sheet("Search results", columns, picked(found, columns))]
+
+
+def validation_sheets(body: ValidationTable, actor: str) -> list[Sheet]:
+    findings = calls.query_json("SELECT network.validation_rows()::text")
+    columns = ("check_code", "severity", "layer", "code", "message")
+    return [Sheet("Validation", columns, picked(findings, columns))]
+
+
+def pipe_customers_sheets(body: PipeCustomersTable, actor: str) -> list[Sheet]:
+    return [customers_sheet("Show Customers", calls.pipe_customers(body.pipe_id))]
+
+
+def moved_customers_sheets(body: MovedCustomersTable, actor: str) -> list[Sheet]:
+    moved = calls.query_json(
+        "SELECT network.moved_customer_rows(%s::bigint[])::text", [body.customer_ids]
+    )
     rows = [{**c, "from_pipe": body.from_pipe} for c in moved]
     columns = (*CUSTOMER_COLUMNS[:5], "from_pipe", "pipe", "distance_m", "lon", "lat")
     return [Sheet("Moved Customers", columns, picked(rows, columns))]
 
 
+# Each dock table's sheets, by the request type that names it. The values take their own
+# request type; the map's type only promises a request and the actor.
+SHEETS: dict[type[Schema], Callable[[Any, str], list[Sheet]]] = {
+    IsolationTable: isolation_sheets,
+    TraceTable: trace_sheets,
+    SearchTable: search_sheets,
+    ReportTable: report_sheets,
+    ValidationTable: validation_sheets,
+    PipeCustomersTable: pipe_customers_sheets,
+    MovedCustomersTable: moved_customers_sheets,
+}
+
+
 def table_sheets(body: TableRequest, actor: str) -> list[Sheet]:
     """The sheets of a dock table's export, in tab order."""
-    if isinstance(body, IsolationTable):
-        return isolation_sheets(body, actor)
-    if isinstance(body, ReportTable):
-        return report_sheets(body)
-    return other_sheets(body)
+    return SHEETS[type(body)](body, actor)
