@@ -9,6 +9,10 @@ export type NodeDetail = components["schemas"]["NodeDetail"];
 export type CustomerDetail = components["schemas"]["CustomerDetail"];
 export type ZoneDetail = components["schemas"]["ZoneDetail"];
 export type HistoryEntry = components["schemas"]["HistoryEntry"];
+export type IsolationResult = components["schemas"]["IsolationResult"];
+export type AnalysisValve = components["schemas"]["AnalysisValve"];
+export type AnalysisPipe = components["schemas"]["AnalysisPipe"];
+export type AnalysisCustomer = components["schemas"]["AnalysisCustomer"];
 export type SearchResult = components["schemas"]["SearchResult"];
 
 const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);

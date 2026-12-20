@@ -8,7 +8,7 @@ import argparse
 import sys
 from collections.abc import Callable
 
-from pdam_perf import scenarios
+from pdam_perf import isolation, scenarios
 from pdam_perf.stats import Result, report
 
 # The lon/lat bbox of each dataset's Zones (west, south, east, north).
@@ -20,6 +20,7 @@ SCENARIOS: dict[str, tuple[Callable[[scenarios.Run], list[float]], float]] = {
     "initial map load": (scenarios.initial_map_load, 3.0),
     "search-as-you-type": (scenarios.search_as_you_type, 0.200),
     "zone summary": (scenarios.zone_summary, 2.0),
+    "valve isolation": (isolation.valve_isolation, 1.0),
 }
 
 

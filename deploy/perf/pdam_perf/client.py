@@ -63,6 +63,12 @@ class Client:
         self._request(path)
         return time.perf_counter() - started
 
+    def timed_post(self, path: str, body: object) -> float:
+        """Seconds until the whole response of POST `path` (a JSON body) has arrived."""
+        started = time.perf_counter()
+        self._request(path, json.dumps(body).encode())
+        return time.perf_counter() - started
+
     def sign_in(self, username: str, password: str) -> None:
         self.get("/api/auth/csrf")
         credentials = {"username": username, "password": password}

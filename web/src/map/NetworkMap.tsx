@@ -1,6 +1,8 @@
 import { Map as MapLibreMap, setWorkerUrl, type FilterSpecification } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type RefObject } from "react";
+import type { IsolationHighlight } from "../analysis/isolation";
+import { analysisFilters, analysisLayers } from "./analysisLayers";
 import { useFocus, type MapFocus } from "./focus";
 import { layerVisibility, type LayerGroup } from "./layers";
 import { selectOnClick, showSelection, useSelection } from "./selectOnClick";
@@ -22,6 +24,10 @@ interface Props {
   onSelect: (selection: Selection | null) => void;
   /** Where to move the map next (a search result or a typed position). */
   focus: MapFocus | null;
+  /** The analysis result to draw (isolation highlights), or null. */
+  highlight: IsolationHighlight | null;
+  /** Where to move the map for an analysis dock row. */
+  analysisFocus: MapFocus | null;
 }
 
 declare global {
@@ -42,19 +48,47 @@ function setFilters(map: MapLibreMap, filters: LayerFilters): void {
   for (const [layer, filter] of Object.entries(filters)) map.setFilter(layer, filter ?? null);
 }
 
+const setBasemap = (map: MapLibreMap, basemap: Basemap) => {
+  setVisibility(map, basemapVisibility(basemap));
+};
+const setLayers = (map: MapLibreMap, shown: ReadonlySet<LayerGroup>) => {
+  setVisibility(map, layerVisibility(shown));
+};
+const setHighlight = (map: MapLibreMap, highlight: IsolationHighlight | null) => {
+  setFilters(map, analysisFilters(highlight));
+};
+
+/** Keeps the latest `value` for the map's load handler and applies it to the loaded map. */
+function useApplied<T>(
+  map: RefObject<MapLibreMap | null>,
+  value: T,
+  apply: (map: MapLibreMap, value: T) => void,
+): RefObject<T> {
+  const latest = useRef(value);
+  useEffect(() => {
+    latest.current = value;
+    if (map.current) apply(map.current, value);
+  }, [map, value, apply]);
+  return latest;
+}
+
 /**
  * The MapLibre map over styles/network.json: the chosen basemap (attribution follows it), the
  * network layers switched on in Layers & legend, and their filters. A click selects the feature
- * under it, and the selection is highlighted. A new `focus` moves the map there.
+ * under it, and the selection is highlighted, as is an analysis result. A new `focus` (or
+ * `analysisFocus`) moves the map there.
  */
-export function NetworkMap({ basemap, shown, filters, selection, onSelect, focus }: Props) {
+export function NetworkMap(props: Props) {
+  const { selection, onSelect } = props;
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
-  const chosen = useRef(basemap);
-  const layers = useRef(shown);
-  const filtered = useRef(filters);
+  const basemap = useApplied(map, props.basemap, setBasemap);
+  const shown = useApplied(map, props.shown, setLayers);
+  const filters = useApplied(map, props.filters, setFilters);
+  const highlight = useApplied(map, props.highlight, setHighlight);
   const { selected, select } = useSelection(map, selection, onSelect);
-  useFocus(map, focus);
+  useFocus(map, props.focus);
+  useFocus(map, props.analysisFocus);
 
   useEffect(() => {
     if (!container.current) return;
@@ -64,9 +98,11 @@ export function NetworkMap({ basemap, shown, filters, selection, onSelect, focus
     });
     void instance.once("load", () => {
       map.current = instance;
-      setVisibility(instance, basemapVisibility(chosen.current));
-      setVisibility(instance, layerVisibility(layers.current));
-      setFilters(instance, filtered.current);
+      setBasemap(instance, basemap.current);
+      setLayers(instance, shown.current);
+      setFilters(instance, filters.current);
+      for (const layer of analysisLayers()) instance.addLayer(layer);
+      setHighlight(instance, highlight.current);
       selectOnClick(instance, (picked) => {
         select.current(picked);
       });
@@ -84,23 +120,8 @@ export function NetworkMap({ basemap, shown, filters, selection, onSelect, focus
       delete window.pdamMap;
       instance.remove();
     };
-    // Both are refs (stable): the map is still created once.
-  }, [select, selected]);
-
-  useEffect(() => {
-    chosen.current = basemap;
-    if (map.current) setVisibility(map.current, basemapVisibility(basemap));
-  }, [basemap]);
-
-  useEffect(() => {
-    layers.current = shown;
-    if (map.current) setVisibility(map.current, layerVisibility(shown));
-  }, [shown]);
-
-  useEffect(() => {
-    filtered.current = filters;
-    if (map.current) setFilters(map.current, filters);
-  }, [filters]);
+    // All refs (stable): the map is still created once.
+  }, [basemap, shown, filters, highlight, select, selected]);
 
   return <div ref={container} className="map" data-testid="map" />;
 }

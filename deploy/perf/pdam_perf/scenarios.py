@@ -69,7 +69,7 @@ def tile_sample(bbox: tuple[float, float, float, float]) -> list[str]:
     ]
 
 
-def _each_client(run: Run, work: Callable[[Client, int], list[float]]) -> list[float]:
+def each_client(run: Run, work: Callable[[Client, int], list[float]]) -> list[float]:
     clients = [run.client() for _ in range(run.clients)]
     with ThreadPoolExecutor(run.clients) as pool:
         timings = pool.map(work, clients, range(run.clients))
@@ -84,7 +84,7 @@ def tiles(run: Run) -> list[float]:
         paths = random.Random(seed).sample(sample, len(sample))
         return [client.timed_get(path) for path in paths]
 
-    return _each_client(run, work)
+    return each_client(run, work)
 
 
 def _assets(index_html: str) -> list[str]:
@@ -111,7 +111,7 @@ def initial_map_load(run: Run) -> list[float]:
             list(pool.map(client.get, [tile_path(layer, *xyz) for xyz in view for layer in layers]))
         return [time.perf_counter() - started]
 
-    return _each_client(run, work)
+    return each_client(run, work)
 
 
 def keystrokes(term: str) -> list[str]:
@@ -131,7 +131,7 @@ def search_as_you_type(run: Run) -> list[float]:
     def work(client: Client, seed: int) -> list[float]:
         return [client.timed_get(path) for path in random.Random(seed).sample(paths, len(paths))]
 
-    return _each_client(run, work)
+    return each_client(run, work)
 
 
 # Runs of the report per client: enough for a p95 over 5 clients.
@@ -144,4 +144,4 @@ def zone_summary(run: Run) -> list[float]:
     def work(client: Client, _: int) -> list[float]:
         return [client.timed_get("/api/reports/zone_summary") for _ in range(REPORT_RUNS)]
 
-    return _each_client(run, work)
+    return each_client(run, work)

@@ -1,14 +1,13 @@
 import { useState } from "react";
+import { useAnalysis } from "./analysis/useAnalysis";
 import type { Session } from "./api/client";
 import { ResultsDock, useDock } from "./dock/ResultsDock";
 import { FeatureSection } from "./feature/FeatureSection";
 import { Header } from "./Header";
-import { LAYER_GROUPS, type LayerGroup } from "./map/layers";
 import { LayersSection } from "./map/LayersSection";
 import { NetworkMap } from "./map/NetworkMap";
 import type { Selection } from "./map/selection";
-import type { Basemap } from "./map/style";
-import { useFilters } from "./map/useFilters";
+import { useLayers } from "./map/useLayers";
 import { reportTab, zoneOptions } from "./reports/reportTab";
 import { useSearchResults } from "./search/useSearchResults";
 
@@ -19,20 +18,12 @@ interface Props {
 
 /** The main screen: header, left sidebar, the map and the results dock (docs/spec/ui.md § Layout). */
 export function MapScreen({ session, onSignedOut }: Props) {
-  const [basemap, setBasemap] = useState<Basemap>("osm");
   const [selection, setSelection] = useState<Selection | null>(null);
-  const [shown, setShown] = useState<ReadonlySet<LayerGroup>>(() => new Set(LAYER_GROUPS));
-  const { catalogue, specs, setSpec, layerFilters } = useFilters();
+  const { basemap, setBasemap, shown, toggle, catalogue, specs, setSpec, layerFilters } =
+    useLayers();
   const dock = useDock();
+  const analysis = useAnalysis(setSelection, dock);
   const results = useSearchResults(setSelection, dock.open);
-
-  function toggle(group: LayerGroup) {
-    setShown((current) => {
-      const next = new Set(current);
-      if (!next.delete(group)) next.add(group);
-      return next;
-    });
-  }
 
   return (
     <div className="screen">
@@ -47,7 +38,7 @@ export function MapScreen({ session, onSignedOut }: Props) {
         search={results.searchBox}
       />
       <aside className="sidebar">
-        <FeatureSection selection={selection} />
+        <FeatureSection selection={selection} actions={analysis.actions(selection)} />
         <LayersSection
           shown={shown}
           onToggle={toggle}
@@ -65,7 +56,10 @@ export function MapScreen({ session, onSignedOut }: Props) {
         selection={selection}
         onSelect={setSelection}
         focus={results.focus}
+        highlight={analysis.highlight}
+        analysisFocus={analysis.focus}
       />
+      {analysis.toast}
       <ResultsDock {...dock} />
     </div>
   );

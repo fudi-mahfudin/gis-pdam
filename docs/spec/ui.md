@@ -71,6 +71,7 @@ Desktop only, minimum 1366×768.
 - **Affected Customers:** Nomor Sambungan, Name, Address, Golongan Tarif, Customer Status, Pipe. Disconnected Customers are excluded.
 - **Pipes:** Asset Code, effect (Isolated / Loses supply / Upstream / Downstream), Class, Ø, Material, Customer count.
 - Analysis always uses the whole network and ignores filters.
+- *(S10)* A new isolation opens *Summary & Valves*; ticking a Valve updates the three tabs in place, so the user stays on the tab they read. Clicking a Valve chip zooms to and selects that Valve. Clear (or the user's own write) closes the three tabs. Every write path in `web/` calls `networkChanged()` (`web/src/analysis/networkChanges.ts`) once per change set; S10 has no write path yet, so S8 wires it and adds its `[e2e]` test.
 
 ## Search
 
