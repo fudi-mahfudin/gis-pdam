@@ -1,101 +1,108 @@
+import { useState, type ReactNode } from "react";
 import { strings } from "../strings";
-import type { DockHeight, DockState, DockTab, FeatureTarget } from "./dock";
 
-interface Props {
-  dock: DockState;
-  onChange: (dock: DockState) => void;
-  onClose: (id: string) => void;
-  onRowClick: (target: FeatureTarget) => void;
+/** One tab of the results dock: a dock table such as *Report: <name>*. */
+export interface DockTab {
+  /** Opening a tab with the id of an open one replaces it. */
+  id: string;
+  title: string;
+  content: ReactNode;
 }
 
+export type DockHeight = "collapsed" | "mid" | "tall";
+
 const HEIGHTS: readonly DockHeight[] = ["collapsed", "mid", "tall"];
+
+/** The open dock tabs, the active one and the dock's height (docs/spec/ui.md § Layout). */
+export function useDock() {
+  const [tabs, setTabs] = useState<DockTab[]>([]);
+  const [active, setActive] = useState<string | null>(null);
+  const [height, setHeight] = useState<DockHeight>("mid");
+
+  /** Shows a result: its tab becomes active and the dock opens to mid height. */
+  function open(tab: DockTab) {
+    setTabs((current) => {
+      const at = current.findIndex((t) => t.id === tab.id);
+      return at < 0 ? [...current, tab] : current.map((t, i) => (i === at ? tab : t));
+    });
+    setActive(tab.id);
+    setHeight("mid");
+  }
+
+  function close(id: string) {
+    setTabs((current) => {
+      const rest = current.filter((t) => t.id !== id);
+      setActive((shown) => (shown === id ? (rest.at(-1)?.id ?? null) : shown));
+      return rest;
+    });
+  }
+
+  return { tabs, active, height, open, close, setActive, setHeight };
+}
+
+type Props = ReturnType<typeof useDock>;
+
 const HEIGHT_ICONS: Record<DockHeight, string> = { collapsed: "▁", mid: "▄", tall: "█" };
 
-function DockBar({ dock, onChange, onClose }: Omit<Props, "onRowClick">) {
+function TabBar({ tabs, shown, close, setActive }: Props & { shown: DockTab | undefined }) {
   return (
-    <div className="dock-bar" role="tablist">
-      {dock.tabs.map((t) => (
-        <span key={t.id} className="dock-tab">
+    <div role="tablist">
+      {tabs.map((tab) => (
+        <span key={tab.id} className="dock-tab">
           <button
             type="button"
             role="tab"
-            aria-selected={t.id === dock.active}
+            aria-selected={tab.id === shown?.id}
             onClick={() => {
-              onChange({ ...dock, active: t.id });
+              setActive(tab.id);
             }}
           >
-            {t.title}
+            {tab.title}
           </button>
           <button
             type="button"
-            aria-label={strings.dock.close}
+            aria-label={`${strings.dock.close} ${tab.title}`}
             onClick={() => {
-              onClose(t.id);
+              close(tab.id);
             }}
           >
             ×
           </button>
         </span>
       ))}
-      <span className="spacer" />
-      {HEIGHTS.map((height) => (
-        <button
-          key={height}
-          type="button"
-          aria-label={strings.dock.heights[height]}
-          aria-pressed={dock.height === height}
-          onClick={() => {
-            onChange({ ...dock, height });
-          }}
-        >
-          {HEIGHT_ICONS[height]}
-        </button>
-      ))}
     </div>
   );
 }
 
-function DockTable({ tab, onRowClick }: { tab: DockTab; onRowClick: Props["onRowClick"] }) {
+/** The results dock below the sidebar and map: attribute-table tabs in three heights. */
+export function ResultsDock(props: Props) {
+  const { tabs, active, height, setHeight } = props;
+  if (tabs.length === 0) return null;
+  const shown = tabs.find((tab) => tab.id === active) ?? tabs[0];
   return (
-    <div className="dock-table" role="tabpanel">
-      <table aria-label={tab.title}>
-        <thead>
-          <tr>
-            {tab.columns.map((column) => (
-              <th key={column}>{column}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {tab.rows.map((row) => (
-            <tr
-              key={row.key}
-              onClick={() => {
-                onRowClick(row.target);
-              }}
-            >
-              {row.cells.map((cell, i) => (
-                <td key={tab.columns[i] ?? i}>{cell}</td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-/**
- * The results dock under the map (ui.md § Layout): one attribute table per tab, three heights.
- * Clicking a row zooms to and selects its feature.
- */
-export function ResultsDock({ dock, onRowClick, ...bar }: Props) {
-  if (dock.tabs.length === 0) return null;
-  const tab = dock.tabs.find((t) => t.id === dock.active);
-  return (
-    <section className={`dock dock-${dock.height}`} aria-label={strings.dock.label}>
-      <DockBar dock={dock} {...bar} />
-      {tab && dock.height !== "collapsed" && <DockTable tab={tab} onRowClick={onRowClick} />}
+    <section className={`dock dock-${height}`} aria-label={strings.dock.title}>
+      <div className="dock-bar">
+        <TabBar {...props} shown={shown} />
+        <span className="spacer" />
+        {HEIGHTS.map((h) => (
+          <button
+            key={h}
+            type="button"
+            aria-pressed={h === height}
+            aria-label={strings.dock.heights[h]}
+            onClick={() => {
+              setHeight(h);
+            }}
+          >
+            {HEIGHT_ICONS[h]}
+          </button>
+        ))}
+      </div>
+      {shown && height !== "collapsed" && (
+        <div role="tabpanel" aria-label={shown.title} className="dock-content">
+          {shown.content}
+        </div>
+      )}
     </section>
   );
 }

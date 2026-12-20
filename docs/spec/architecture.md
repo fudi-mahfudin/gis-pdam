@@ -79,7 +79,8 @@ Django Ninja produces a typed OpenAPI document. `web/` uses a client generated f
 | `POST /api/analysis/trace` | all | `{feature, direction: upstream\|downstream}` |
 | `GET /api/search?q=&limit=` | all | `network.search()`; lat/lon paste is handled in the browser. *(S13)* `limit` 1–500, default 10 (the dropdown); 422 outside that range |
 | `GET /api/filters` | all | *(S14)* `network.filter_options()`: the filter fields and options per layer, for the Filter sections |
-| `GET /api/reports/{name}?…&format=xlsx` | all | Generic endpoint over a whitelisted registry (name → `db/` function + allowed params) |
+| `GET /api/reports` | all | *(S15)* `network.report_options()`: the reports and their group-by fields, for the Reports dialog |
+| `GET /api/reports/{name}?group_by=&filters=&zone_id=&format=xlsx` | all | Generic endpoint over a whitelisted registry (name → `db/` function + allowed params). *(S15)* `group_by` repeats, `filters` is the JSON `{layer: filter spec}` of the active filters, `zone_id` scopes to one Zone. An unknown name or param is 422; the allowed group-bys are whitelisted in `db/` (`network.report_fields`), which rejects others as `INVALID_GROUP_BY` (422). `format=xlsx` is S16 |
 | `POST /api/validation` | editor, admin | `network.validation_report()` |
 | `POST /api/export` | all | Header Export (layers, scope, filters, GPKG/XLSX); written to `export_log` |
 | `POST /api/export/table` | all | XLSX of a dock table (including the multi-sheet isolation export); written to `export_log` |

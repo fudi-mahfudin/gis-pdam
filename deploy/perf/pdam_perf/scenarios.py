@@ -132,3 +132,16 @@ def search_as_you_type(run: Run) -> list[float]:
         return [client.timed_get(path) for path in random.Random(seed).sample(paths, len(paths))]
 
     return _each_client(run, work)
+
+
+# Runs of the report per client: enough for a p95 over 5 clients.
+REPORT_RUNS = 10
+
+
+def zone_summary(run: Run) -> list[float]:
+    """Each client runs the Zone Summary over the whole network, unfiltered, again and again."""
+
+    def work(client: Client, _: int) -> list[float]:
+        return [client.timed_get("/api/reports/zone_summary") for _ in range(REPORT_RUNS)]
+
+    return _each_client(run, work)

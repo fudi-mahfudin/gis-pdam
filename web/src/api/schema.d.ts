@@ -169,6 +169,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Reports
+         * @description The reports with the group-by fields each offers, from `network.report_options()`.
+         *
+         *     Roles: all.
+         */
+        get: operations["listReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Run Report
+         * @description Run one report: `group_by` (repeated), `filters` ({layer: filter spec} as JSON, the
+         *     user's active filters) and `zone_id` (absent: the whole network). Unknown reports or
+         *     parameters are 422, as are INVALID_GROUP_BY and INVALID_FILTER. Roles: all.
+         */
+        get: operations["runReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/search": {
         parameters: {
             query?: never;
@@ -236,6 +280,7 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        Cell: boolean | number | string | null;
         /** Credentials */
         Credentials: {
             /** Password */
@@ -470,6 +515,70 @@ export interface components {
             id: number;
             /** Pipe Class */
             pipe_class: string;
+        };
+        /**
+         * Rejection
+         * @description A write or request `db/` rejected, by rule code (schema.md § Rule codes).
+         */
+        Rejection: {
+            /** Feature Ids */
+            feature_ids: number[];
+            /** Message */
+            message: string;
+            /** Rule */
+            rule: string;
+        };
+        /**
+         * Report
+         * @description A report result: `columns` (group-bys, then measures) name the keys of each row.
+         */
+        Report: {
+            /** Columns */
+            columns: string[];
+            /** Filters */
+            filters: {
+                [key: string]: {
+                    [key: string]: unknown;
+                };
+            };
+            report: components["schemas"]["ReportName"];
+            /** Rows */
+            rows: {
+                [key: string]: components["schemas"]["Cell"];
+            }[];
+            /** Total */
+            total: {
+                [key: string]: components["schemas"]["Cell"];
+            };
+        };
+        /** @enum {string} */
+        ReportName: "pipe_length" | "customer_count" | "asset_count" | "zone_summary";
+        /**
+         * ReportOptions
+         * @description A report as the Reports dialog offers it.
+         */
+        ReportOptions: {
+            /** Filter Layers */
+            filter_layers: string[];
+            /** Group By */
+            group_by: string[];
+            /** Max Group By */
+            max_group_by: number;
+            /** Min Group By */
+            min_group_by: number;
+            name: components["schemas"]["ReportName"];
+        };
+        /** ReportParams */
+        ReportParams: {
+            /**
+             * Filters
+             * @default {}
+             */
+            filters: string;
+            /** Group By */
+            group_by?: string[];
+            /** Zone Id */
+            zone_id?: number | null;
         };
         /**
          * Role
@@ -724,6 +833,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PipeDetail"];
+                };
+            };
+        };
+    };
+    listReports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportOptions"][];
+                };
+            };
+        };
+    };
+    runReport: {
+        parameters: {
+            query?: {
+                group_by?: string[];
+                filters?: string;
+                zone_id?: number | null;
+            };
+            header?: never;
+            path: {
+                name: "pipe_length" | "customer_count" | "asset_count" | "zone_summary";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Report"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rejection"];
                 };
             };
         };

@@ -1,6 +1,25 @@
 {
   "components": {
     "schemas": {
+      "Cell": {
+        "anyOf": [
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "integer"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
       "Credentials": {
         "properties": {
           "password": {
@@ -792,6 +811,159 @@
         "title": "PipeRef",
         "type": "object"
       },
+      "Rejection": {
+        "description": "A write or request `db/` rejected, by rule code (schema.md § Rule codes).",
+        "properties": {
+          "feature_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Feature Ids",
+            "type": "array"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule",
+          "message",
+          "feature_ids"
+        ],
+        "title": "Rejection",
+        "type": "object"
+      },
+      "Report": {
+        "description": "A report result: `columns` (group-bys, then measures) name the keys of each row.",
+        "properties": {
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "filters": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Filters",
+            "type": "object"
+          },
+          "report": {
+            "$ref": "#/components/schemas/ReportName"
+          },
+          "rows": {
+            "items": {
+              "additionalProperties": {
+                "$ref": "#/components/schemas/Cell"
+              },
+              "type": "object"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "total": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Cell"
+            },
+            "title": "Total",
+            "type": "object"
+          }
+        },
+        "required": [
+          "report",
+          "columns",
+          "rows",
+          "total",
+          "filters"
+        ],
+        "title": "Report",
+        "type": "object"
+      },
+      "ReportName": {
+        "enum": [
+          "pipe_length",
+          "customer_count",
+          "asset_count",
+          "zone_summary"
+        ],
+        "type": "string"
+      },
+      "ReportOptions": {
+        "description": "A report as the Reports dialog offers it.",
+        "properties": {
+          "filter_layers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Filter Layers",
+            "type": "array"
+          },
+          "group_by": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Group By",
+            "type": "array"
+          },
+          "max_group_by": {
+            "title": "Max Group By",
+            "type": "integer"
+          },
+          "min_group_by": {
+            "title": "Min Group By",
+            "type": "integer"
+          },
+          "name": {
+            "$ref": "#/components/schemas/ReportName"
+          }
+        },
+        "required": [
+          "name",
+          "group_by",
+          "min_group_by",
+          "max_group_by",
+          "filter_layers"
+        ],
+        "title": "ReportOptions",
+        "type": "object"
+      },
+      "ReportParams": {
+        "properties": {
+          "filters": {
+            "default": "{}",
+            "title": "Filters",
+            "type": "string"
+          },
+          "group_by": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Group By",
+            "type": "array"
+          },
+          "zone_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone Id"
+          }
+        },
+        "title": "ReportParams",
+        "type": "object"
+      },
       "Role": {
         "description": "A role is the name of the Django group that grants it. Ordered from most to least.",
         "enum": [
@@ -1231,6 +1403,129 @@
         "summary": "Get Pipe",
         "tags": [
           "features"
+        ]
+      }
+    },
+    "/api/reports": {
+      "get": {
+        "description": "The reports with the group-by fields each offers, from `network.report_options()`.\n\nRoles: all.",
+        "operationId": "listReports",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReportOptions"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "Roles": []
+          }
+        ],
+        "summary": "List Reports",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/reports/{name}": {
+      "get": {
+        "description": "Run one report: `group_by` (repeated), `filters` ({layer: filter spec} as JSON, the\nuser's active filters) and `zone_id` (absent: the whole network). Unknown reports or\nparameters are 422, as are INVALID_GROUP_BY and INVALID_FILTER. Roles: all.",
+        "operationId": "runReport",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "enum": [
+                "pipe_length",
+                "customer_count",
+                "asset_count",
+                "zone_summary"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "group_by",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Group By",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "filters",
+            "required": false,
+            "schema": {
+              "default": "{}",
+              "title": "Filters",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "zone_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Zone Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rejection"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "Roles": []
+          }
+        ],
+        "summary": "Run Report",
+        "tags": [
+          "reports"
         ]
       }
     },

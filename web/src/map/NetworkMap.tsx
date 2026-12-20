@@ -73,7 +73,13 @@ export function NetworkMap({ basemap, shown, filters, selection, onSelect, focus
       showSelection(instance, selected.current);
       window.pdamMap = instance;
     });
+    // The results dock changes the map's height, not the window's.
+    const resized = new ResizeObserver(() => {
+      instance.resize();
+    });
+    resized.observe(container.current);
     return () => {
+      resized.disconnect();
       map.current = null;
       delete window.pdamMap;
       instance.remove();
