@@ -16,6 +16,7 @@ normalising.
 import argparse
 import hashlib
 import json
+import re
 import sys
 import urllib.parse
 import urllib.request
@@ -146,6 +147,26 @@ def _overpass(area: Area, selection: str) -> dict[str, Any]:
     raise SystemExit("every Overpass mirror failed")
 
 
+_BOX = re.compile(r"\((-?[\d.]+,-?[\d.]+,-?[\d.]+,-?[\d.]+)\);")
+
+
+def _overpass_split(area: Area, selection: str, depth: int = 0) -> dict[str, Any]:
+    """One selection; if every mirror fails (out of memory, timeout), its bbox is cut in
+    four and the pieces are merged (normalise() deduplicates, so the result is the same)."""
+    try:
+        return _overpass(area, selection)
+    except SystemExit:
+        match = _BOX.search(selection)
+        if match is None or depth >= 2:
+            raise
+    print(f"splitting {match.group(1)} (depth {depth + 1})", file=sys.stderr)
+    elements: list[Any] = []
+    for box in _quarters(match.group(1)):
+        piece = selection.replace(match.group(0), f"({box});")
+        elements += _overpass_split(area, piece, depth + 1)["elements"]
+    return {"elements": elements}
+
+
 def _fetch(area: Area, part: int, release_only: bool) -> bytes:
     pinned = _pins(area)[part]
     urls = RELEASE_ASSETS.get(area.name)
@@ -169,7 +190,7 @@ def _overpass_cached(area: Area, part: int) -> list[dict[str, Any]]:
         if not piece.exists():
             print(f"query {i + 1}/{len(selections(area, part))}", file=sys.stderr)
             tmp = piece.with_suffix(".tmp")
-            tmp.write_text(json.dumps(_overpass(area, selection)))
+            tmp.write_text(json.dumps(_overpass_split(area, selection)))
             tmp.rename(piece)
         responses.append(json.loads(piece.read_text()))
     return responses
