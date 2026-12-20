@@ -3,6 +3,7 @@ import { api, type Session } from "./api/client";
 import type { FilterSpecs } from "./map/filters";
 import type { Report } from "./reports/report";
 import { ReportsDialog, type ZoneOption } from "./reports/ReportsDialog";
+import { SearchBox } from "./search/SearchBox";
 import { strings } from "./strings";
 
 interface Props {
@@ -12,10 +13,12 @@ interface Props {
   specs: FilterSpecs;
   zones: readonly ZoneOption[];
   onReport: (report: Report) => void;
+  /** The search box's callbacks. */
+  search: Parameters<typeof SearchBox>[0];
 }
 
-/** The header: logo, Reports (all roles), the user and role, sign out (docs/spec/ui.md § Layout). */
-export function Header({ session, onSignedOut, specs, zones, onReport }: Props) {
+/** The header: logo, search box, Reports (all roles), the user and role, sign out (docs/spec/ui.md § Layout). */
+export function Header({ session, onSignedOut, specs, zones, onReport, search }: Props) {
   const [reporting, setReporting] = useState(false);
 
   async function signOut() {
@@ -26,6 +29,7 @@ export function Header({ session, onSignedOut, specs, zones, onReport }: Props) 
   return (
     <header className="header">
       <span className="logo">{strings.appName}</span>
+      <SearchBox {...search} />
       <span className="spacer" />
       <button
         type="button"

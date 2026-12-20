@@ -10,6 +10,7 @@ import type { Selection } from "./map/selection";
 import type { Basemap } from "./map/style";
 import { useFilters } from "./map/useFilters";
 import { reportTab, zoneOptions } from "./reports/reportTab";
+import { useSearchResults } from "./search/useSearchResults";
 
 interface Props {
   session: Session;
@@ -23,6 +24,7 @@ export function MapScreen({ session, onSignedOut }: Props) {
   const [shown, setShown] = useState<ReadonlySet<LayerGroup>>(() => new Set(LAYER_GROUPS));
   const { catalogue, specs, setSpec, layerFilters } = useFilters();
   const dock = useDock();
+  const results = useSearchResults(setSelection, dock.open);
 
   function toggle(group: LayerGroup) {
     setShown((current) => {
@@ -42,6 +44,7 @@ export function MapScreen({ session, onSignedOut }: Props) {
         onReport={(report) => {
           dock.open(reportTab(report));
         }}
+        search={results.searchBox}
       />
       <aside className="sidebar">
         <FeatureSection selection={selection} />
@@ -61,6 +64,7 @@ export function MapScreen({ session, onSignedOut }: Props) {
         filters={layerFilters}
         selection={selection}
         onSelect={setSelection}
+        focus={results.focus}
       />
       <ResultsDock {...dock} />
     </div>
