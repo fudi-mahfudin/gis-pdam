@@ -1,5 +1,6 @@
 """The `just perf` harness: percentiles, the tiles a view needs, and the result table."""
 
+from pdam_perf.edits import split_points, strips
 from pdam_perf.scenarios import keystrokes
 from pdam_perf.stats import Result, p95, report
 from pdam_perf.tiles import area_tiles, viewport_tiles
@@ -48,3 +49,23 @@ def test_report_marks_a_scenario_over_its_target_as_failed() -> None:
 def test_search_as_you_type_sends_each_prefix_from_three_characters() -> None:
     assert keystrokes("Cimone") == ["Cim", "Cimo", "Cimon", "Cimone"]
     assert keystrokes("ab") == []
+
+
+def test_each_edit_client_gets_its_own_strip_of_the_dataset() -> None:
+    assert strips((0.0, 0.0, 4.0, 1.0), 2) == [(0.0, 0.0, 2.0, 1.0), (2.0, 0.0, 4.0, 1.0)]
+
+
+def test_a_split_point_is_the_middle_of_a_distribution_pipes_longest_segment() -> None:
+    def pipe(pipe_id: int, pipe_class: str, line: list[list[float]]) -> dict[str, object]:
+        properties = {"pipe_class": pipe_class, "version": 3}
+        return {"id": pipe_id, "geometry": {"coordinates": line}, "properties": properties}
+
+    collection = {
+        "features": [
+            pipe(1, "Distribution", [[0.0, 0.0], [0.001, 0.0], [0.001, 0.004]]),
+            pipe(2, "Transmission", [[0.0, 0.0], [0.002, 0.0]]),
+            pipe(3, "Distribution", [[0.0, 0.0], [0.000001, 0.0]]),
+        ]
+    }
+
+    assert list(split_points(collection)) == [(1, 3, [0.001, 0.002])]

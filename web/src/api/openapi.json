@@ -229,6 +229,19 @@
         "title": "AnalysisValve",
         "type": "object"
       },
+      "Bbox": {
+        "properties": {
+          "bbox": {
+            "title": "Bbox",
+            "type": "string"
+          }
+        },
+        "required": [
+          "bbox"
+        ],
+        "title": "Bbox",
+        "type": "object"
+      },
       "Cell": {
         "anyOf": [
           {
@@ -247,6 +260,63 @@
             "type": "null"
           }
         ]
+      },
+      "ChangeSet": {
+        "description": "What a write changed, per layer, with each feature's new version.",
+        "properties": {
+          "created": {
+            "$ref": "#/components/schemas/ChangedFeatures"
+          },
+          "deleted": {
+            "$ref": "#/components/schemas/DeletedIds"
+          },
+          "feature": {
+            "$ref": "#/components/schemas/Subject"
+          },
+          "updated": {
+            "$ref": "#/components/schemas/ChangedFeatures"
+          }
+        },
+        "required": [
+          "created",
+          "updated",
+          "deleted",
+          "feature"
+        ],
+        "title": "ChangeSet",
+        "type": "object"
+      },
+      "ChangedFeatures": {
+        "properties": {
+          "customers": {
+            "items": {
+              "$ref": "#/components/schemas/CustomerFeature"
+            },
+            "title": "Customers",
+            "type": "array"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/NodeFeature"
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "pipes": {
+            "items": {
+              "$ref": "#/components/schemas/PipeFeature"
+            },
+            "title": "Pipes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pipes",
+          "nodes",
+          "customers"
+        ],
+        "title": "ChangedFeatures",
+        "type": "object"
       },
       "Credentials": {
         "properties": {
@@ -434,6 +504,90 @@
           "notes"
         ],
         "title": "CustomerDetail",
+        "type": "object"
+      },
+      "CustomerFeature": {
+        "properties": {
+          "geometry": {
+            "additionalProperties": true,
+            "title": "Geometry",
+            "type": "object"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "properties": {
+            "$ref": "#/components/schemas/CustomerProperties"
+          },
+          "type": {
+            "const": "Feature",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "geometry",
+          "properties"
+        ],
+        "title": "CustomerFeature",
+        "type": "object"
+      },
+      "CustomerProperties": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "pipe_id": {
+            "title": "Pipe Id",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "pipe_id"
+        ],
+        "title": "CustomerProperties",
+        "type": "object"
+      },
+      "DeletedIds": {
+        "properties": {
+          "customers": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Customers",
+            "type": "array"
+          },
+          "nodes": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "pipes": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Pipes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pipes",
+          "nodes",
+          "customers"
+        ],
+        "title": "DeletedIds",
         "type": "object"
       },
       "FieldChange": {
@@ -686,6 +840,50 @@
         "title": "HistoryEntry",
         "type": "object"
       },
+      "InlineNodeType": {
+        "description": "The node types the web places on a Pipe (ui.md § Place Node on Pipe).",
+        "enum": [
+          "Junction",
+          "Valve",
+          "Bulk Meter",
+          "Pump"
+        ],
+        "title": "InlineNodeType",
+        "type": "string"
+      },
+      "InsertNode": {
+        "description": "Place `node` on the Pipe at `point` ([lon, lat]); `version` is the Pipe's as seen.",
+        "properties": {
+          "node": {
+            "$ref": "#/components/schemas/NewNode"
+          },
+          "point": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Point",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "point",
+          "node"
+        ],
+        "title": "InsertNode",
+        "type": "object"
+      },
       "IsolationRequest": {
         "description": "A break on `pipe_id`, with the Valves the user marked as failed to close.",
         "properties": {
@@ -772,6 +970,190 @@
         ],
         "title": "Layer",
         "type": "string"
+      },
+      "LineString": {
+        "properties": {
+          "coordinates": {
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Coordinates",
+            "type": "array"
+          },
+          "type": {
+            "const": "LineString",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "coordinates"
+        ],
+        "title": "LineString",
+        "type": "object"
+      },
+      "NewNode": {
+        "description": "A placed Node's attributes; the Valve ones are required on a Valve (schema.md).",
+        "properties": {
+          "asset_status": {
+            "title": "Asset Status",
+            "type": "string"
+          },
+          "capacity_lps": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity Lps"
+          },
+          "diameter_mm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diameter Mm"
+          },
+          "head_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Head M"
+          },
+          "installation_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installation Year"
+          },
+          "node_type": {
+            "$ref": "#/components/schemas/InlineNodeType"
+          },
+          "normal_position": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Normal Position"
+          },
+          "operable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operable"
+          },
+          "serial": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serial"
+          },
+          "valve_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valve Kind"
+          }
+        },
+        "required": [
+          "node_type",
+          "asset_status"
+        ],
+        "title": "NewNode",
+        "type": "object"
+      },
+      "NewPipe": {
+        "properties": {
+          "attributes": {
+            "$ref": "#/components/schemas/PipeAttributes"
+          },
+          "end": {
+            "$ref": "#/components/schemas/PipeEnd"
+          },
+          "geometry": {
+            "$ref": "#/components/schemas/LineString"
+          },
+          "start": {
+            "$ref": "#/components/schemas/PipeEnd"
+          }
+        },
+        "required": [
+          "attributes",
+          "geometry",
+          "start",
+          "end"
+        ],
+        "title": "NewPipe",
+        "type": "object"
+      },
+      "NodeCollection": {
+        "properties": {
+          "features": {
+            "items": {
+              "$ref": "#/components/schemas/NodeFeature"
+            },
+            "title": "Features",
+            "type": "array"
+          },
+          "type": {
+            "const": "FeatureCollection",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "features"
+        ],
+        "title": "NodeCollection",
+        "type": "object"
       },
       "NodeDetail": {
         "description": "A Node; only its type's own attributes are set. Derived: connected_pipes, zone.",
@@ -999,6 +1381,69 @@
         "title": "NodeDetail",
         "type": "object"
       },
+      "NodeFeature": {
+        "properties": {
+          "geometry": {
+            "additionalProperties": true,
+            "title": "Geometry",
+            "type": "object"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "properties": {
+            "$ref": "#/components/schemas/NodeProperties"
+          },
+          "type": {
+            "const": "Feature",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "geometry",
+          "properties"
+        ],
+        "title": "NodeFeature",
+        "type": "object"
+      },
+      "NodeProperties": {
+        "description": "`full`: the Node has the most Pipes its type takes (rule 3), so nothing snaps to it.",
+        "properties": {
+          "asset_code": {
+            "title": "Asset Code",
+            "type": "string"
+          },
+          "full": {
+            "title": "Full",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "node_type": {
+            "title": "Node Type",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "asset_code",
+          "node_type",
+          "full"
+        ],
+        "title": "NodeProperties",
+        "type": "object"
+      },
       "NodeRef": {
         "properties": {
           "asset_code": {
@@ -1034,6 +1479,101 @@
             "type": "string"
           }
         ]
+      },
+      "PipeAttributes": {
+        "description": "A new Pipe's attributes. Distribution Order only (and always) for Distribution Pipes.",
+        "properties": {
+          "asset_status": {
+            "title": "Asset Status",
+            "type": "string"
+          },
+          "distribution_order": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distribution Order"
+          },
+          "installation_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installation Year"
+          },
+          "legacy_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Legacy Code"
+          },
+          "material": {
+            "title": "Material",
+            "type": "string"
+          },
+          "nominal_diameter_mm": {
+            "title": "Nominal Diameter Mm",
+            "type": "integer"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "pipe_class": {
+            "title": "Pipe Class",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pipe_class",
+          "material",
+          "nominal_diameter_mm",
+          "asset_status"
+        ],
+        "title": "PipeAttributes",
+        "type": "object"
+      },
+      "PipeCollection": {
+        "properties": {
+          "features": {
+            "items": {
+              "$ref": "#/components/schemas/PipeFeature"
+            },
+            "title": "Features",
+            "type": "array"
+          },
+          "type": {
+            "const": "FeatureCollection",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "features"
+        ],
+        "title": "PipeCollection",
+        "type": "object"
       },
       "PipeDetail": {
         "description": "A Pipe. Derived: length_m, start_node, end_node, customer_count, zone.",
@@ -1160,6 +1700,113 @@
           "zone"
         ],
         "title": "PipeDetail",
+        "type": "object"
+      },
+      "PipeEnd": {
+        "description": "Where a drawn Pipe ends: on a Node (`node_id`), on a Pipe (`pipe_id` and the `version`\nthe client saw: it is split there at a tee Junction), or free (neither: a Junction is made).",
+        "properties": {
+          "node_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Id"
+          },
+          "pipe_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pipe Id"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "title": "PipeEnd",
+        "type": "object"
+      },
+      "PipeFeature": {
+        "properties": {
+          "geometry": {
+            "additionalProperties": true,
+            "title": "Geometry",
+            "type": "object"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "properties": {
+            "$ref": "#/components/schemas/PipeProperties"
+          },
+          "type": {
+            "const": "Feature",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "geometry",
+          "properties"
+        ],
+        "title": "PipeFeature",
+        "type": "object"
+      },
+      "PipeProperties": {
+        "properties": {
+          "asset_code": {
+            "title": "Asset Code",
+            "type": "string"
+          },
+          "end_node_id": {
+            "title": "End Node Id",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "pipe_class": {
+            "title": "Pipe Class",
+            "type": "string"
+          },
+          "start_node_id": {
+            "title": "Start Node Id",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "asset_code",
+          "pipe_class",
+          "start_node_id",
+          "end_node_id"
+        ],
+        "title": "PipeProperties",
         "type": "object"
       },
       "PipeRef": {
@@ -1445,6 +2092,30 @@
           "role"
         ],
         "title": "Session",
+        "type": "object"
+      },
+      "Subject": {
+        "description": "The feature a write was about; the editor selects it.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "layer": {
+            "enum": [
+              "pipes",
+              "nodes",
+              "customers"
+            ],
+            "title": "Layer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "layer",
+          "id"
+        ],
+        "title": "Subject",
         "type": "object"
       },
       "TraceRequest": {
@@ -1809,6 +2480,41 @@
         ]
       }
     },
+    "/api/coded-values": {
+      "get": {
+        "description": "Every coded-value domain with its values in spec order (`network.coded_values`).\n\nRoles: all.",
+        "operationId": "getCodedValues",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "title": "Response",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "Roles": []
+          }
+        ],
+        "summary": "Coded Values",
+        "tags": [
+          "editing"
+        ]
+      }
+    },
     "/api/customers/{feature_id}": {
       "get": {
         "description": "One Customer with name, address, Golongan Tarif, Pipe and Zone. Roles: all.",
@@ -1882,6 +2588,44 @@
         ]
       }
     },
+    "/api/nodes": {
+      "get": {
+        "description": "The Nodes in `bbox` (west,south,east,north) for the snapping index. Roles: editor, admin.",
+        "operationId": "listNodes",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "bbox",
+            "required": true,
+            "schema": {
+              "title": "Bbox",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NodeCollection"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "Roles": []
+          }
+        ],
+        "summary": "List Nodes",
+        "tags": [
+          "editing"
+        ]
+      }
+    },
     "/api/nodes/{feature_id}": {
       "get": {
         "description": "One Node with its connected Pipes and Zone. Roles: all.",
@@ -1920,6 +2664,100 @@
         ]
       }
     },
+    "/api/pipes": {
+      "get": {
+        "description": "The Pipes in `bbox` (west,south,east,north) for the snapping index. Roles: editor, admin.",
+        "operationId": "listPipes",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "bbox",
+            "required": true,
+            "schema": {
+              "title": "Bbox",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PipeCollection"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "Roles": []
+          }
+        ],
+        "summary": "List Pipes",
+        "tags": [
+          "editing"
+        ]
+      },
+      "post": {
+        "description": "Draw a Pipe. An end on a Pipe splits it at a tee Junction; a free end gets a Junction.\n\nReturns the change set, or 422/409 with the rule code. Roles: editor, admin.",
+        "operationId": "createPipe",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPipe"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeSet"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rejection"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rejection"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "Roles": []
+          }
+        ],
+        "summary": "Create Pipe",
+        "tags": [
+          "editing"
+        ]
+      }
+    },
     "/api/pipes/{feature_id}": {
       "get": {
         "description": "One Pipe with its length, Start/End Node, Customer count and Zone. Roles: all.",
@@ -1955,6 +2793,74 @@
         "summary": "Get Pipe",
         "tags": [
           "features"
+        ]
+      }
+    },
+    "/api/pipes/{pipe_id}/insert-node": {
+      "post": {
+        "description": "Place a Valve, Junction, Bulk Meter or Pump on a Pipe; `db/` splits the Pipe there.\n\nReturns the change set, or 422/409 with the rule code. Roles: editor, admin.",
+        "operationId": "insertNode",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pipe_id",
+            "required": true,
+            "schema": {
+              "title": "Pipe Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InsertNode"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeSet"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rejection"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rejection"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "Roles": []
+          }
+        ],
+        "summary": "Insert Node",
+        "tags": [
+          "editing"
         ]
       }
     },

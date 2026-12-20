@@ -1,8 +1,12 @@
 """Rule codes raised by `db/` → HTTP (CODING_STANDARDS.md § Rejections and rule codes).
 
-A rejection carries its rule code in DETAIL. It becomes 422 `{rule, message, feature_ids}`, or
-409 for `STALE_VERSION`. Any other database error is not ours to guess at and stays a 500.
+A rejection carries its rule code in DETAIL, and may name its features in HINT as
+`{"feature_ids": [...]}` (`network.reject(rule, message, feature_ids)`). It becomes 422
+`{rule, message, feature_ids}`, or 409 for `STALE_VERSION`. Any other database error is not
+ours to guess at and stays a 500.
 """
+
+import json
 
 from django.db import Error
 from django.http import HttpRequest, HttpResponse
@@ -23,6 +27,7 @@ RULE_CODES = frozenset(
         "NODE_HAS_PIPES",
         "STALE_VERSION",
         "FEATURE_NOT_FOUND",
+        "POINT_NOT_ON_PIPE",
         "NO_PIPE_NEARBY",
         "NOMOR_SAMBUNGAN_TAKEN",
         "NOMOR_SAMBUNGAN_MISSING",
@@ -50,6 +55,15 @@ def rule_code(error: Error) -> str | None:
     return code if code in RULE_CODES else None
 
 
+def feature_ids(diag: object) -> list[int]:
+    """The ids a rejection names in its HINT, if any."""
+    hint = getattr(diag, "message_hint", None)
+    if not hint:
+        return []
+    ids: list[int] = json.loads(hint).get("feature_ids") or []
+    return ids
+
+
 def install(api: NinjaAPI) -> None:
     """Map `db/` rejections to 422/409 on every endpoint of `api`."""
 
@@ -59,7 +73,8 @@ def install(api: NinjaAPI) -> None:
         if rule is None:
             raise error
         diag = getattr(error.__cause__, "diag", None)
-        body = Rejection(rule=rule, message=getattr(diag, "message_primary", ""), feature_ids=[])
+        message = getattr(diag, "message_primary", "")
+        body = Rejection(rule=rule, message=message, feature_ids=feature_ids(diag))
         status = 409 if rule == "STALE_VERSION" else 422
         return api.create_response(request, body.model_dump(), status=status)
 

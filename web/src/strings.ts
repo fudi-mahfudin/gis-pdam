@@ -1,3 +1,5 @@
+import { validation } from "./strings/validation";
+
 /** Every user-facing string, used by key so the UI can be translated later. */
 export const strings = {
   appName: "PDAM Web GIS",
@@ -11,6 +13,25 @@ export const strings = {
   },
   header: {
     logout: "Sign out",
+  },
+  edit: {
+    mode: "Edit Mode",
+    tools: "Edit tools",
+    drawPipe: "Draw Pipe",
+    placeNode: "Place Node on Pipe",
+    hints: {
+      none: "Edit Mode: choose a tool in the header.",
+      "draw-pipe":
+        "Draw Pipe: click the vertices; it snaps to Nodes and Pipes (≈10 px). Ending on a Pipe makes a tee. Double-click or Enter finishes, Esc cancels.",
+      "place-node": "Place Node on Pipe: click on a Pipe to split it there with the chosen Node.",
+    },
+    zoomIn: "Zoom in further to edit: not every Pipe and Node is drawn at this zoom.",
+    missed: "That click was not on a Pipe: click on a Pipe (it snaps within ≈10 px).",
+    newPipe: "New Pipe",
+    newNode: "New Node",
+    nodeType: "Node type",
+    dismiss: "Dismiss",
+    reload: "Reload",
   },
   roles: {
     admin: "Admin",
@@ -270,24 +291,5 @@ export const strings = {
     } as Partial<Record<string, string>>,
     columns: ["Type", "Code", "Name / type", "Matched on", "Matched text"],
   },
-  validation: {
-    button: "Validate",
-    running: "Validating…",
-    failed: "The Validation Report could not be run.",
-    tab: (n: number) => `Validation (${String(n)})`,
-    columns: { check: "Check", severity: "Severity", feature: "Feature", message: "Message" },
-    severities: { Error: "Error", Warning: "Warning" },
-    layers: { nodes: "Node", pipes: "Pipe", customers: "Customer" },
-    /** The checks of schema.md § Validation Report checks, by check_code. */
-    checks: {
-      PIPE_CLASS_ADJACENCY: "Pipe Class adjacency",
-      NO_ZONE: "Features with no Zone",
-      PIPE_CROSSING: "Pipes crossing without a Node",
-      CUSTOMER_FAR_FROM_PIPE: "Customers more than 50 m from their Pipe",
-      UNSUPPLIED_PIPE: "In Service Pipes unreachable from the Source",
-      OPEN_ZONE_BOUNDARY: "Open Zone boundary",
-      NODE_WITHOUT_PIPES: "Nodes with no Pipes",
-      MERGEABLE_JUNCTION: "Mergeable Junctions",
-    } as Partial<Record<string, string>>,
-  },
+  validation,
 } as const;

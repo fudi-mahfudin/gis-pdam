@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      flatbush:
+        specifier: 4.10.0
+        version: 4.10.0
       maplibre-gl:
         specifier: ^6.23.0
         version: 6.23.0(@types/react@19.3.4)(react@19.3.1)
@@ -20,6 +23,12 @@ importers:
       react-dom:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
+      terra-draw:
+        specifier: 1.41.0
+        version: 1.41.0
+      terra-draw-maplibre-gl-adapter:
+        specifier: 1.5.0
+        version: 1.5.0(maplibre-gl@6.23.0(@types/react@19.3.4)(react@19.3.1))(terra-draw@1.41.0)
     devDependencies:
       '@eslint-community/eslint-plugin-eslint-comments':
         specifier: ^4.8.1
@@ -878,6 +887,9 @@ packages:
   flat-cache@6.1.25:
     resolution: {integrity: sha512-TTBpZ6VOf6SMqd4q8CyzeJNWyHEUI9eRmqjxKeBV4akeepNBlIqWqXt2YQlZVUi2dq2dbDI4NXvuIaxqwn4Wkg==}
 
+  flatbush@4.10.0:
+    resolution: {integrity: sha512-YO9i4RB4mkB+zVtuywtfFtfN192bgllytr0ioHk0b9CrFvBzCF8lA6+VeqtSHnNwNRqq+7Fzi4sCheLVHKeMsQ==}
+
   flatted@3.6.1:
     resolution: {integrity: sha512-y+dSAAo8rcx1/R6Z3XbZkNN2bou7nx+EhemVqSpklBZdLCxJbtCG4WnuGXrDanpFht8umbN0+4BLlf8wtDoLhg==}
 
@@ -1281,6 +1293,15 @@ packages:
   supports-color@10.2.2:
     resolution: {integrity: sha512-SS+jx45GF1QjgEXQx4NJZV9ImqmO2NPz5FNsIHrsDjh2YsHnawpan7SNQ1o8NuhrbHZy9AZhIoCUiCeaW/C80g==}
     engines: {node: '>=18'}
+
+  terra-draw-maplibre-gl-adapter@1.5.0:
+    resolution: {integrity: sha512-wUv7WDIKln+cWkJOJZ68cOLwFhcBXlSN3GF56Dx8GLnmTTnQEZbIyzWRHjsxhn+TOXvxBOlCDl5JmCghIW3L4g==}
+    peerDependencies:
+      maplibre-gl: '>=4'
+      terra-draw: ^1.0.0
+
+  terra-draw@1.41.0:
+    resolution: {integrity: sha512-HdL+yqMPMumcyNmaRAOwsjzrF+LTC4mxZ36YV4/5iEXXKVpp3aiQfAJpHbvSvQXDnZvG8a9EDkV4lUfAk2txSQ==}
 
   tinybench@6.2.5:
     resolution: {integrity: sha512-b/8GRMdnY4cqkfCLyaFpTGIv1qwfi3oT0mWaepwT++6Z/ZrYehNfZZ2JDKVLKGhNoEkS3IIB1ELtCT0XS5DtOA==}
@@ -2231,6 +2252,8 @@ snapshots:
       flatted: 3.6.1
       hookified: 3.3.0
 
+  flatbush@4.10.0: {}
+
   flatted@3.6.1: {}
 
   fsevents@2.3.3:
@@ -2572,6 +2595,13 @@ snapshots:
   std-env@4.3.0: {}
 
   supports-color@10.2.2: {}
+
+  terra-draw-maplibre-gl-adapter@1.5.0(maplibre-gl@6.23.0(@types/react@19.3.4)(react@19.3.1))(terra-draw@1.41.0):
+    dependencies:
+      maplibre-gl: 6.23.0(@types/react@19.3.4)(react@19.3.1)
+      terra-draw: 1.41.0
+
+  terra-draw@1.41.0: {}
 
   tinybench@6.2.5: {}
 

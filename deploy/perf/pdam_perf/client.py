@@ -57,6 +57,15 @@ class Client:
     def get(self, path: str) -> bytes:
         return self._request(path)
 
+    def get_json(self, path: str) -> object:
+        result: object = json.loads(self._request(path))
+        return result
+
+    def post_json(self, path: str, body: object) -> object:
+        """POST `body` as JSON and return the decoded JSON response (an error status raises)."""
+        result: object = json.loads(self._request(path, json.dumps(body).encode()))
+        return result
+
     def timed_get(self, path: str) -> float:
         """Seconds until the whole response of GET `path` has arrived."""
         started = time.perf_counter()

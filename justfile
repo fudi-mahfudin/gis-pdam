@@ -182,6 +182,7 @@ test-e2e:
         E2E_DATASET=$dataset E2E_COMPOSE="{{e2e_compose}}" pnpm run e2e)
 
 # `[perf]`: start a stack, load the dataset, run p95 per scenario with 5 concurrent clients, remove it.
+# The perf user is an Editor: the edit round-trip scenario writes (it runs last).
 # The dataset file is PDAM_KARAWACI_GPKG (default: where `just fetch-data` puts it).
 perf dataset="karawaci":
     #!/usr/bin/env bash
@@ -190,7 +191,6 @@ perf dataset="karawaci":
     [ -f "$file" ] || { echo "$file: no such file (run \`just fetch-data\` first?)" >&2; exit 1; }
     trap '{{perf_compose}} down -v --remove-orphans' EXIT
     {{perf_compose}} up -d --build --wait db api proxy
-    # An Editor: Validate is for Editors and Admins only, and an Editor sees all a Viewer does.
     {{perf_compose}} exec -T -e PDAM_USER_PASSWORD=perf-password-123 api python manage.py ensure_user perf editor
     dir=$(cd "$(dirname "$file")" && pwd)
     {{perf_compose}} run --rm --no-deps -T -v "$dir:/load:ro" api \

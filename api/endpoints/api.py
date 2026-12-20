@@ -6,6 +6,7 @@ from accounts.api import router as auth_router
 from accounts.auth import Roles, require_role
 from accounts.roles import ALL_ROLES
 from endpoints.analysis import router as analysis_router
+from endpoints.editing import router as editing_router
 from endpoints.features import router as features_router
 from endpoints.filters import router as filters_router
 from endpoints.reports import router as reports_router
@@ -26,5 +27,6 @@ api.add_router("/filters", filters_router)
 api.add_router("/search", search_router)
 api.add_router("/reports", reports_router)
 api.add_router("/validation", validation_router)
+api.add_router("/", editing_router)
 api.add_router("/", features_router)
 install_rule_codes(api)

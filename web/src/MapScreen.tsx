@@ -1,15 +1,16 @@
+import type { Map as MapLibreMap } from "maplibre-gl";
 import { useState } from "react";
 import { useAnalysis } from "./analysis/useAnalysis";
 import type { Session } from "./api/client";
 import { ResultsDock, useDock } from "./dock/ResultsDock";
-import { FeatureSection } from "./feature/FeatureSection";
+import { useEditMode } from "./edit/EditMode";
 import { Header } from "./Header";
-import { LayersSection } from "./map/LayersSection";
-import { NetworkMap } from "./map/NetworkMap";
+import { MapArea } from "./map/MapArea";
 import type { Selection } from "./map/selection";
 import { useLayers } from "./map/useLayers";
 import { reportTab, zoneOptions } from "./reports/reportTab";
 import { useSearchResults } from "./search/useSearchResults";
+import { Sidebar } from "./Sidebar";
 
 interface Props {
   session: Session;
@@ -19,46 +20,44 @@ interface Props {
 /** The main screen: header, left sidebar, the map and the results dock (docs/spec/ui.md § Layout). */
 export function MapScreen({ session, onSignedOut }: Props) {
   const [selection, setSelection] = useState<Selection | null>(null);
-  const { basemap, setBasemap, shown, toggle, catalogue, specs, setSpec, layerFilters } =
-    useLayers();
+  const layers = useLayers();
   const dock = useDock();
   const analysis = useAnalysis(setSelection, dock);
   const results = useSearchResults(setSelection, dock.open);
+  const [map, setMap] = useState<MapLibreMap | null>(null);
+  const edit = useEditMode(session.role, map, setSelection);
 
   return (
     <div className="screen">
       <Header
         session={session}
         onSignedOut={onSignedOut}
-        specs={specs}
-        zones={zoneOptions(catalogue)}
+        edit={edit}
+        specs={layers.specs}
+        zones={zoneOptions(layers.catalogue)}
         onReport={(report) => {
           dock.open(reportTab(report));
         }}
         search={results.searchBox}
         validation={{ goTo: results.goTo, openTab: dock.open }}
       />
-      <aside className="sidebar">
-        <FeatureSection selection={selection} actions={analysis.actions(selection)} />
-        <LayersSection
-          shown={shown}
-          onToggle={toggle}
-          catalogue={catalogue}
-          specs={specs}
-          onFilter={setSpec}
-          basemap={basemap}
-          onBasemap={setBasemap}
-        />
-      </aside>
-      <NetworkMap
-        basemap={basemap}
-        shown={shown}
-        filters={layerFilters}
+      <Sidebar
+        edit={edit}
+        selection={selection}
+        actions={analysis.actions(selection)}
+        layers={layers}
+      />
+      <MapArea
+        basemap={layers.basemap}
+        shown={layers.shown}
+        filters={layers.layerFilters}
         selection={selection}
         onSelect={setSelection}
         focus={results.focus}
         highlight={analysis.highlight}
         analysisFocus={analysis.focus}
+        onLoad={setMap}
+        edit={edit}
       />
       {analysis.toast}
       <ResultsDock {...dock} />

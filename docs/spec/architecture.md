@@ -57,6 +57,7 @@ justfile     up, down, test, lint, perf, gen-client, dev-seed, gen-data, fetch-d
 2. `api/` opens a transaction, runs `SET LOCAL app.user`, and calls the operation. For a free Pipe endpoint, it creates a Junction in the same transaction.
 3. `db/` triggers enforce the rules. Splits, merges and Customer reassignment happen there.
 4. Every write returns a **change set**: `{created, updated, deleted}` per layer, with features and their new `version`.
+   - *(S7)* Shape: `network.change_set()` in [schema.md](schema.md#other-db-functions). The browser applies it to the snapping index, selects `feature`, and reloads the network tiles by giving their URLs a new `v` parameter (MapLibre 6.23's `refreshTiles` does not reload tiles shown above the source's maxzoom, z16). It reloads after the new selection is drawn: the highlight's `setFilter` re-lays out the loaded tiles, and a reload in flight then can be overwritten with the old tile.
 5. A rejected write raises a **rule code** in `DETAIL`. `api/` maps it to HTTP **422** `{rule, message, feature_ids}`, except `STALE_VERSION`, which maps to **409**. The full code catalogue is in [schema.md § Rule codes](schema.md#rule-codes).
 
 Optimistic locking, audit and Asset Codes are in [schema.md](schema.md).
@@ -68,11 +69,13 @@ Django Ninja produces a typed OpenAPI document. `web/` uses a client generated f
 | Endpoint | Roles | Purpose |
 |---|---|---|
 | `GET /api/{layer}/{id}` | all | One feature with derived values; `layer` ∈ pipes, nodes, customers, zones. *(S6)* One typed route per layer (`getPipe`, `getNode`, `getCustomer`, `getZone`) over `network.feature()`; 404 for an unknown id |
-| `GET /api/{layer}?bbox=` | editor, admin | GeoJSON for the snapping index in Edit Mode |
+| `GET /api/{layer}?bbox=` | editor, admin | GeoJSON for the snapping index in Edit Mode. *(S7)* `listPipes`, `listNodes`: `bbox=west,south,east,north` (lon/lat), `network.edit_features()`. The browser loads it on every move from z14 (below that not every Pipe and Node is drawn) |
 | `POST /api/{layer}` | editor, admin | Create (Pipe, Node, Customer). Returns a change set |
 | `PATCH /api/{layer}/{id}` | editor, admin | Attributes and/or geometry; body carries `version`. Returns a change set |
 | `DELETE /api/{layer}/{id}?version=` | editor, admin | Delete; a Node delete auto-merges or replaces with a Junction. Returns a change set |
-| `POST /api/pipes/{id}/insert-node` | editor, admin | Split a Pipe with a new Node of the given type at a point |
+| `POST /api/pipes/{id}/insert-node` | editor, admin | Split a Pipe with a new Node of the given type at a point. *(S7)* `insertNode`: `{version, point: [lon, lat], node: {node_type: Junction\|Valve\|Bulk Meter\|Pump, asset_status, …}}` → `network.insert_node()` |
+| `POST /api/pipes` *(S7)* | editor, admin | `createPipe`: `{attributes, geometry (LineString, lon/lat), start, end}`, each end `{node_id}`, `{pipe_id, version}` or `{}` → `network.create_pipe()`; the auto-Junction at a free end is made by `db/` in the same transaction |
+| `GET /api/coded-values` *(S7)* | all | `getCodedValues`: every coded-value domain with its values in order (`network.coded_values`), for the new-Pipe and new-Node pickers |
 | `POST /api/customers/move-to-nearest` | editor, admin | Move a Pipe's Customers to the nearest eligible Pipe, then retry the original operation (50 m limit) |
 | `GET /api/{layer}/{id}/history` | all | Edit History of a feature. *(S6)* `network.feature_history()`; 404 when the feature has no history |
 | `POST /api/analysis/isolation` | all | `{pipe_id, failed_valve_ids[]}` → `{valves, isolated_pipes, unsupplied_pipes, customers}`. *(S10)* Also `pipe_id` and `failed_valves`; `network.isolate()`; 422 `FEATURE_NOT_FOUND` for an unknown Pipe |

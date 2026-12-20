@@ -28,6 +28,8 @@ interface Props {
   highlight: AnalysisHighlight | null;
   /** Where to move the map for an analysis dock row. */
   analysisFocus: MapFocus | null;
+  /** The map once its style has loaded (null once it is gone), for Edit Mode. */
+  onLoad?: (map: MapLibreMap | null) => void;
 }
 
 declare global {
@@ -89,9 +91,11 @@ export function NetworkMap(props: Props) {
   const { selected, select } = useSelection(map, selection, onSelect);
   useFocus(map, props.focus);
   useFocus(map, props.analysisFocus);
+  const loaded = useRef(props.onLoad);
 
   useEffect(() => {
     if (!container.current) return;
+    const report = loaded.current;
     const instance = new MapLibreMap({
       container: container.current,
       style: networkStyle(window.location.origin),
@@ -108,13 +112,13 @@ export function NetworkMap(props: Props) {
       });
       showSelection(instance, selected.current);
       window.pdamMap = instance;
+      report?.(instance);
     });
     // The results dock changes the map's height, not the window's.
-    const resized = new ResizeObserver(() => {
-      instance.resize();
-    });
+    const resized = new ResizeObserver(() => instance.resize());
     resized.observe(container.current);
     return () => {
+      report?.(null);
       resized.disconnect();
       map.current = null;
       delete window.pdamMap;

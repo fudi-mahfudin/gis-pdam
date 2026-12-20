@@ -160,6 +160,62 @@ body,
   margin-left: 4px;
 }
 
+.map-area {
+  position: relative;
+  min-height: 0;
+}
+
+.map-area .map {
+  position: absolute;
+  inset: 0;
+}
+
+.header .edit-mode.on {
+  background: #c62828;
+  color: #fff;
+  border-color: #c62828;
+}
+
+.edit-tools {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.edit-tools button[aria-pressed="true"] {
+  background: #ffd54f;
+}
+
+.banner {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  max-width: 70%;
+  padding: 8px 12px;
+  background: #fff3f3;
+  border: 1px solid #c62828;
+  border-radius: 6px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.banner .rule {
+  font-family: ui-monospace, monospace;
+  color: #c62828;
+}
+
+.tool-panel {
+  border-bottom: 1px solid #ddd;
+  margin-bottom: 8px;
+}
+
+.tool-panel .notice {
+  color: #b26a00;
+}
+
 .feature-actions {
   margin: 8px 0;
 }

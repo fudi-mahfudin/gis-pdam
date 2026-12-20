@@ -11,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from urllib.parse import urlencode
 
+from pdam_perf import edits
 from pdam_perf.client import Client
 from pdam_perf.tiles import area_tiles, viewport_tiles
 
@@ -145,3 +146,8 @@ def zone_summary(run: Run) -> list[float]:
         return [client.timed_get("/api/reports/zone_summary") for _ in range(REPORT_RUNS)]
 
     return each_client(run, work)
+
+
+def edit_round_trip(run: Run) -> list[float]:
+    """Place Valve and Draw Pipe into a Pipe, each until its change set has arrived (S7)."""
+    return edits.edits([run.client() for _ in range(run.clients)], run.bbox)
