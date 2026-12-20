@@ -87,9 +87,14 @@ def _pins(area: Area) -> tuple[str, str]:
     return area.extract_sha256, area.context_sha256
 
 
-def query(area: Area, selection: str) -> str:
+def query(area: Area, selection: str, dated: bool = True) -> str:
+    """`dated` asks for the area as it was at the snapshot (Overpass attic data). The public
+    mirrors run out of memory on attic queries for the `context` selections, so those are
+    fetched undated, right after the snapshot (2026-12-20); the published release asset is
+    what pins them, not the query."""
+    date = f'[date:"{area.snapshot}"]' if dated else ""
     return (
-        f'[out:json][timeout:180][date:"{area.snapshot}"][bbox:{BBOX[area.name]}];\n'
+        f"[out:json][timeout:180]{date}[bbox:{BBOX[area.name]}];\n"
         f"{selection}out body;\n>;\nout skel qt;\n"
     )
 
@@ -131,8 +136,8 @@ def _from_release(url: str, pinned: str) -> bytes | None:
     return data
 
 
-def _overpass(area: Area, selection: str) -> dict[str, Any]:
-    body = urllib.parse.urlencode({"data": query(area, selection)}).encode()
+def _overpass(area: Area, selection: str, dated: bool) -> dict[str, Any]:
+    body = urllib.parse.urlencode({"data": query(area, selection, dated)}).encode()
     for mirror in MIRRORS:
         # overpass-api.de refuses the default Python-urllib User-Agent with 406.
         request = urllib.request.Request(mirror, data=body, headers={"User-Agent": USER_AGENT})
@@ -150,11 +155,11 @@ def _overpass(area: Area, selection: str) -> dict[str, Any]:
 _BOX = re.compile(r"\((-?[\d.]+,-?[\d.]+,-?[\d.]+,-?[\d.]+)\);")
 
 
-def _overpass_split(area: Area, selection: str, depth: int = 0) -> dict[str, Any]:
+def _overpass_split(area: Area, selection: str, dated: bool, depth: int = 0) -> dict[str, Any]:
     """One selection; if every mirror fails (out of memory, timeout), its bbox is cut in
     four and the pieces are merged (normalise() deduplicates, so the result is the same)."""
     try:
-        return _overpass(area, selection)
+        return _overpass(area, selection, dated)
     except SystemExit:
         match = _BOX.search(selection)
         if match is None or depth >= 2:
@@ -163,7 +168,7 @@ def _overpass_split(area: Area, selection: str, depth: int = 0) -> dict[str, Any
     elements: list[Any] = []
     for box in _quarters(match.group(1)):
         piece = selection.replace(match.group(0), f"({box});")
-        elements += _overpass_split(area, piece, depth + 1)["elements"]
+        elements += _overpass_split(area, piece, dated, depth + 1)["elements"]
     return {"elements": elements}
 
 
@@ -190,7 +195,7 @@ def _overpass_cached(area: Area, part: int) -> list[dict[str, Any]]:
         if not piece.exists():
             print(f"query {i + 1}/{len(selections(area, part))}", file=sys.stderr)
             tmp = piece.with_suffix(".tmp")
-            tmp.write_text(json.dumps(_overpass_split(area, selection)))
+            tmp.write_text(json.dumps(_overpass_split(area, selection, dated=part == 0)))
             tmp.rename(piece)
         responses.append(json.loads(piece.read_text()))
     return responses
