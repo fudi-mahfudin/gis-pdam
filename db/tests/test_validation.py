@@ -23,6 +23,22 @@ def test_the_clean_network_has_no_findings(db: psycopg.Connection, net: Clean) -
     assert scalar(db, "SELECT count(*) FROM network.validation_report()") == 0
 
 
+def test_the_validation_tab_rows_name_the_check_and_the_feature_code(
+    db: psycopg.Connection, net: Clean
+) -> None:
+    node(db, net, "H", "Hydrant", 50, 100)
+
+    [row] = scalar(db, "SELECT network.validation_rows()")
+
+    assert row["code"].startswith("HYD-")
+    assert {k: v for k, v in row.items() if k != "code"} == {
+        "check_code": "NODE_WITHOUT_PIPES",
+        "severity": "Warning",
+        "layer": "nodes",
+        "message": "Hydrant with no Pipes",
+    }
+
+
 def test_a_finding_names_its_feature_and_where_to_zoom(db: psycopg.Connection, net: Clean) -> None:
     node(db, net, "H", "Hydrant", 50, 100)
 

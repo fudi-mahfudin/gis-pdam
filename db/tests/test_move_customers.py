@@ -1,7 +1,10 @@
 """Move Customers to the nearest Pipe (S9): the fix for PIPE_HAS_CUSTOMERS and
 PIPE_HAS_ACTIVE_CUSTOMERS (ui.md § Rejection banner)."""
 
+from typing import Any
+
 import psycopg
+from psycopg.types.json import Jsonb
 
 from .edits import end_load, ids, loaded, move_customers_to_nearest, this_operation, update_pipe
 from .network import add_customer, add_node, add_pipe, point, raises_rule, scalar
@@ -90,3 +93,43 @@ def test_after_the_move_the_pipe_can_be_abandoned(db: psycopg.Connection) -> Non
     change_set = update_pipe(db, old, 1, {"asset_status": "Abandoned"})
 
     assert ids(change_set, "updated", "pipes") == [old]
+
+
+def move_and_retry(db: psycopg.Connection, pipe: int, retry: dict[str, object]) -> Any:
+    """`network.move_customers_and_retry`: the banner's "Move n Customers … and retry"."""
+    return scalar(db, "SELECT network.move_customers_and_retry(%s, %s)", (pipe, Jsonb(retry)))
+
+
+def test_move_and_retry_deletes_the_emptied_pipe(db: psycopg.Connection) -> None:
+    old = pipe_at(db, 0)
+    new = pipe_at(db, -30)
+    customers = customers_on(db, old, (10, -5), (90, -2))
+
+    result = move_and_retry(db, old, {"operation": "deletePipe", "version": 1})
+
+    assert sorted(c["id"] for c in result["moved"]) == sorted(customers)
+    assert ids(result["move"], "updated", "customers") == sorted(customers)
+    assert ids(result["retry"], "deleted", "pipes") == [old]
+    assert [pipe_of(db, c) for c in customers] == [new, new]
+
+
+def test_move_and_retry_saves_the_pipe_with_the_rejected_attributes(db: psycopg.Connection) -> None:
+    old = pipe_at(db, 0)
+    pipe_at(db, -30)
+    customers_on(db, old, (50, -5))
+    retry = {"operation": "updatePipe", "version": 1, "attributes": {"asset_status": "Abandoned"}}
+
+    result = move_and_retry(db, old, retry)
+
+    assert ids(result["retry"], "updated", "pipes") == [old]
+    status = "SELECT asset_status FROM network.pipes WHERE id = %s"
+    assert scalar(db, status, (old,)) == "Abandoned"
+
+
+def test_a_rejected_retry_rejects_the_whole_fix(db: psycopg.Connection) -> None:
+    old = pipe_at(db, 0)
+    pipe_at(db, -30)
+    customers_on(db, old, (50, -5))
+
+    with raises_rule("STALE_VERSION"):
+        move_and_retry(db, old, {"operation": "deletePipe", "version": 7})

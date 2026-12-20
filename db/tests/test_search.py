@@ -161,3 +161,18 @@ def test_on_karawaci_jalan_fills_the_500_row_cap(karawaci: psycopg.Connection) -
 
     assert len(rows) == 500
     assert all("jalan" in str(row["matched_value"]).lower() for row in rows)
+
+
+def test_the_search_results_rows_are_the_matches_best_first(
+    db: psycopg.Connection, pipe: int
+) -> None:
+    add_customer(db, pipe, "KRW-03-001230", legacy_code="krw-03-000123-old")
+    add_customer(db, pipe, "KRW-03-000123")
+
+    rows = db.execute("SELECT network.search_rows(%s, 500)", ("krw-03-000123",)).fetchone()
+
+    assert rows is not None
+    assert codes(rows[0]) == ["KRW-03-000123", "KRW-03-001230"]
+    assert set(rows[0][0]) == {
+        "layer", "id", "code", "label", "matched", "matched_value", "bbox",
+    }  # fmt: skip

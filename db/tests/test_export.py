@@ -157,3 +157,19 @@ def test_moved_customers_carry_the_distance_to_their_pipe(
     assert [(r["nomor_sambungan"], r["distance_m"]) for r in rows] == [
         ("KRW-09-000001", pytest.approx(7.0))
     ]
+
+
+def test_an_export_is_logged_and_only_the_api_may_log_one(db: psycopg.Connection) -> None:
+    log = (
+        "SELECT network.log_export(%s, 'table', NULL, 'search', 'xlsx', %s, '{}', %s)",
+        ("editor-1", Jsonb({"q": "PIP"}), Jsonb({"Search results": 3})),
+    )
+
+    row = scalar(db, *log)
+
+    assert (row["actor"], row["table_name"], row["row_counts"]) == (
+        "editor-1", "search", {"Search results": 3},
+    )  # fmt: skip
+    db.execute("SET LOCAL ROLE network_editor")
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        db.execute(*log)
