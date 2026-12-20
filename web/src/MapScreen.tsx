@@ -38,8 +38,9 @@ export function MapScreen({ session, onSignedOut }: Props) {
         edit={edit}
         specs={layers.specs}
         zones={zoneOptions(layers.catalogue)}
-        onReport={(report) => {
-          dock.open(reportTab(report));
+        extent={() => map?.getBounds().toArray().flat() ?? null}
+        onReport={(report, request) => {
+          dock.open(reportTab(report, request));
         }}
         search={results.searchBox}
         validation={{ goTo: results.goTo, openTab: dock.open }}

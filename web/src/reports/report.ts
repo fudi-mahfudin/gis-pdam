@@ -5,6 +5,8 @@ import { strings } from "../strings";
 export type Report = components["schemas"]["Report"];
 export type ReportName = components["schemas"]["ReportName"];
 export type ReportOptions = components["schemas"]["ReportOptions"];
+/** The request a report tab came from, as its Export XLSX sends it (POST /api/export/table). */
+export type ReportRequest = components["schemas"]["ReportTable"];
 type Cell = components["schemas"]["Cell"];
 
 /** Measures in km: shown with two decimals. */

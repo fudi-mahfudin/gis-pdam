@@ -24,6 +24,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "django.contrib.gis",
+    "django.contrib.postgres",
     "ninja",
     "axes",
     "accounts.apps.AccountsConfig",
@@ -128,3 +129,8 @@ LOGGING = {
     "handlers": {"console": {"class": "logging.StreamHandler"}},
     "root": {"handlers": ["console"], "level": "INFO"},
 }
+
+# Exports are synchronous: at most this many features per layer, and this many seconds
+# (prd.md § Non-functional requirements). Over either, the export is EXPORT_TOO_LARGE.
+EXPORT_MAX_FEATURES = 250_000
+EXPORT_TIMEOUT_S = 120

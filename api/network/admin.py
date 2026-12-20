@@ -11,7 +11,7 @@ from django.contrib import admin
 from django.db import connection
 from django.http import HttpRequest
 
-from network.models import GolonganTarif, Zone
+from network.models import ExportLog, GolonganTarif, Zone
 from network.writes import network_write
 
 OPERATION = "admin"
@@ -81,3 +81,22 @@ class GolonganTarifAdmin(admin.ModelAdmin[GolonganTarif]):
             row = cursor.fetchone()
             assert row is not None
             obj.pk = row[0]
+
+
+@admin.register(ExportLog)
+class ExportLogAdmin(admin.ModelAdmin[ExportLog]):
+    """export_log, read-only (US-29): exports carry Customers' personal data (UU PDP 27/2022)."""
+
+    list_display = ("at", "actor", "kind", "format", "layers", "table_name", "row_counts")
+    list_filter = ("kind", "format")
+    search_fields = ("actor", "table_name")
+    date_hierarchy = "at"
+
+    def has_add_permission(self, request: HttpRequest) -> bool:
+        return False
+
+    def has_change_permission(self, request: HttpRequest, obj: Any = None) -> bool:
+        return False
+
+    def has_delete_permission(self, request: HttpRequest, obj: Any = None) -> bool:
+        return False

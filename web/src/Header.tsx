@@ -3,8 +3,9 @@ import { api, type Session } from "./api/client";
 import type { Tool } from "./edit/drawing";
 import { EditModeToggle } from "./edit/EditModeToggle";
 import { EditTools } from "./edit/EditTools";
+import { ExportControl } from "./export/ExportDialog";
 import type { FilterSpecs } from "./map/filters";
-import type { Report } from "./reports/report";
+import type { Report, ReportRequest } from "./reports/report";
 import { ReportsDialog, type ZoneOption } from "./reports/ReportsDialog";
 import { SearchBox } from "./search/SearchBox";
 import { strings } from "./strings";
@@ -16,7 +17,9 @@ interface Props {
   /** The active filter specs, which reports apply. */
   specs: FilterSpecs;
   zones: readonly ZoneOption[];
-  onReport: (report: Report) => void;
+  /** The map's current extent [west, south, east, north] for the header Export. */
+  extent: () => number[] | null;
+  onReport: (report: Report, request: ReportRequest) => void;
   /** Edit Mode: the toggle (Editors and Admins) and, while on, the edit tools. */
   edit: {
     allowed: boolean;
@@ -32,8 +35,8 @@ interface Props {
 }
 
 /**
- * The header: logo, search box, edit tools and Validate (Edit Mode), Reports, Edit Mode, the
- * user (docs/spec/ui.md § Layout).
+ * The header: logo, search box, edit tools and Validate (Edit Mode), Reports, Export, Edit Mode,
+ * the user (docs/spec/ui.md § Layout).
  */
 export function Header(props: Props) {
   const { session, onSignedOut, specs, zones, onReport, edit, search, validation } = props;
@@ -59,6 +62,7 @@ export function Header(props: Props) {
       >
         {strings.reports.button}
       </button>
+      <ExportControl specs={specs} extent={props.extent} />
       {edit.allowed && <EditModeToggle on={edit.on} onToggle={edit.toggle} />}
       <span className="user" data-testid="current-user">
         {session.username} · {strings.roles[session.role]}
@@ -70,9 +74,9 @@ export function Header(props: Props) {
         <ReportsDialog
           specs={specs}
           zones={zones}
-          onResult={(report) => {
+          onResult={(report, request) => {
             setReporting(false);
-            onReport(report);
+            onReport(report, request);
           }}
           onClose={() => {
             setReporting(false);

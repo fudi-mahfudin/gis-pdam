@@ -2,14 +2,15 @@ import type { DockTab } from "../dock/ResultsDock";
 import type { FilterCatalogue } from "../map/filters";
 import { strings } from "../strings";
 import { ReportTable } from "./ReportTable";
-import type { Report } from "./report";
+import type { Report, ReportRequest } from "./report";
 import type { ZoneOption } from "./ReportsDialog";
 
 /** The *Report: <name>* dock tab of a result; a rerun of the same report replaces it. */
-export function reportTab(report: Report): DockTab {
+export function reportTab(report: Report, request: ReportRequest): DockTab {
   return {
     id: `report:${report.report}`,
     title: strings.reports.tab(strings.reports.names[report.report]),
+    exportTable: request,
     content: <ReportTable report={report} />,
   };
 }

@@ -37,6 +37,7 @@ RULE_CODES = frozenset(
         "NETWORK_NOT_EMPTY",
         "INVALID_FILTER",
         "INVALID_GROUP_BY",
+        "EXPORT_TOO_LARGE",
     }
 )
 

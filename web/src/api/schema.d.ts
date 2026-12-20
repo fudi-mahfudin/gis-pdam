@@ -256,6 +256,54 @@ export interface paths {
         patch: operations["updateCustomer"];
         trace?: never;
     };
+    "/api/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export Layers
+         * @description The header Export: the chosen layers with the active filters, for the whole network or
+         *     the map extent, as one GeoPackage (EPSG:32748) or one XLSX sheet per layer (points with
+         *     lon/lat, Pipes with Length and no geometry). Written to `export_log`.
+         *
+         *     422 EXPORT_TOO_LARGE over 250k features in a layer or past 120 s; INVALID_FILTER.
+         *     Roles: all.
+         */
+        post: operations["exportLayers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/export/table": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export Table
+         * @description A dock table as XLSX: `table` names the tab and the other fields are the request that
+         *     produced it (Valve Isolation `isolation` gives the four-sheet Export list: Summary, Valves
+         *     to close, Affected Customers, Pipes). The table is recomputed by its `db/` function and
+         *     written to `export_log`. Roles: all; `validation` Editors and Admins (403 for a Viewer).
+         */
+        post: operations["exportTable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/filters": {
         parameters: {
             query?: never;
@@ -822,6 +870,35 @@ export interface components {
             /** Pipes */
             pipes: number[];
         };
+        ExportLayer: components["schemas"]["FilterLayer"] | "zones";
+        /**
+         * ExportRequest
+         * @description Layers (Pipes, each node type, Customers, Zones), the whole network or the map extent
+         *     `bbox` [west, south, east, north] (EPSG:4326), the active filters ({layer: filter spec};
+         *     only those of the chosen layers apply) and the format.
+         */
+        ExportRequest: {
+            /** Bbox */
+            bbox?: number[] | null;
+            /** Filters */
+            filters?: {
+                [key: string]: {
+                    [key: string]: unknown;
+                };
+            };
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "gpkg" | "xlsx";
+            /** Layers */
+            layers: components["schemas"]["ExportLayer"][];
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "whole" | "extent";
+        };
         /**
          * FieldChange
          * @description One changed attribute, as text (NULL for an empty value).
@@ -851,6 +928,8 @@ export interface components {
             /** Property */
             property: string;
         };
+        /** @enum {string} */
+        FilterLayer: "pipes" | "valves" | "junctions" | "hydrants" | "bulk_meters" | "pumps" | "reservoirs" | "sources" | "customers";
         /**
          * FilterOption
          * @description One option: `value` as a filter spec holds it, `code` as the tile property carries it.
@@ -982,6 +1061,21 @@ export interface components {
             valves: components["schemas"]["AnalysisValve"][];
         };
         /**
+         * IsolationTable
+         * @description Summary & Valves' Export list (all four sheets), or the Affected Customers or Pipes tab.
+         */
+        IsolationTable: {
+            /** Failed Valve Ids */
+            failed_valve_ids: number[];
+            /** Pipe Id */
+            pipe_id: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            table: "isolation" | "isolation_customers" | "isolation_pipes";
+        };
+        /**
          * Layer
          * @description A layer whose features can be selected.
          * @enum {string}
@@ -1054,6 +1148,22 @@ export interface components {
             /** Nomor Sambungan */
             nomor_sambungan: string;
             pipe: components["schemas"]["AnalysisPipeRef"];
+        };
+        /**
+         * MovedCustomersTable
+         * @description Moved Customers (n): the Customers a fix moved off `from_pipe` (its Asset Code; the
+         *     Pipe may be gone since).
+         */
+        MovedCustomersTable: {
+            /** Customer Ids */
+            customer_ids: number[];
+            /** From Pipe */
+            from_pipe: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            table: "moved_customers";
         };
         /**
          * NearestPipe
@@ -1329,6 +1439,19 @@ export interface components {
             type: "FeatureCollection";
         };
         /**
+         * PipeCustomersTable
+         * @description Show Customers (n): every Customer on the Pipe.
+         */
+        PipeCustomersTable: {
+            /** Pipe Id */
+            pipe_id: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            table: "pipe_customers";
+        };
+        /**
          * PipeDetail
          * @description A Pipe. Derived: length_m, start_node, end_node, customer_count, zone.
          */
@@ -1504,6 +1627,26 @@ export interface components {
             zone_id?: number | null;
         };
         /**
+         * ReportTable
+         * @description A *Report: <name>* tab: the report's parameters, as for GET /api/reports/{name}.
+         */
+        ReportTable: {
+            /** Filters */
+            filters?: {
+                [key: string]: unknown;
+            };
+            /** Group By */
+            group_by?: string[];
+            name: components["schemas"]["ReportName"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            table: "report";
+            /** Zone Id */
+            zone_id?: number | null;
+        };
+        /**
          * RetryDelete
          * @description Retry deleting the Pipe (after PIPE_HAS_CUSTOMERS).
          */
@@ -1572,6 +1715,16 @@ export interface components {
             /** Matched Value */
             matched_value: string;
         };
+        /** SearchTable */
+        SearchTable: {
+            /** Q */
+            q: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            table: "search";
+        };
         /**
          * Session
          * @description The signed-in user and their role.
@@ -1620,6 +1773,20 @@ export interface components {
             /** Pipes */
             pipes: components["schemas"]["AnalysisPipe"][];
         };
+        /** TraceTable */
+        TraceTable: {
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "upstream" | "downstream";
+            feature: components["schemas"]["TracedFeature"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            table: "trace";
+        };
         /**
          * TracedFeature
          * @description A Pipe or a Node to trace from.
@@ -1632,6 +1799,17 @@ export interface components {
              * @enum {string}
              */
             layer: "pipes" | "nodes";
+        };
+        /**
+         * ValidationTable
+         * @description The Validation (n) tab (Editors and Admins only, like Validate).
+         */
+        ValidationTable: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            table: "validation";
         };
         /**
          * ZoneDetail
@@ -2063,6 +2241,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Rejection"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rejection"];
+                };
+            };
+        };
+    };
+    exportLayers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportRequest"];
+            };
+        };
+        responses: {
+            /** @description The export file (attachment) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rejection"];
+                };
+            };
+        };
+    };
+    exportTable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IsolationTable"] | components["schemas"]["TraceTable"] | components["schemas"]["SearchTable"] | components["schemas"]["ReportTable"] | components["schemas"]["ValidationTable"] | components["schemas"]["PipeCustomersTable"] | components["schemas"]["MovedCustomersTable"];
+            };
+        };
+        responses: {
+            /** @description The export file (attachment) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
                 };
             };
             /** @description Unprocessable Content */

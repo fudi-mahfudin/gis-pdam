@@ -496,3 +496,14 @@ body,
 .search-results tbody tr:hover {
   background: #e6f2f8;
 }
+
+fieldset.dialog-field {
+  margin: 0;
+  border: 1px solid #cfd8dc;
+  border-radius: 4px;
+}
+
+.export-failed {
+  color: #b71c1c;
+  font-size: 0.9em;
+}

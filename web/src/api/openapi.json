@@ -808,6 +808,80 @@
         "title": "DeletedIds",
         "type": "object"
       },
+      "ExportLayer": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/FilterLayer"
+          },
+          {
+            "const": "zones",
+            "type": "string"
+          }
+        ]
+      },
+      "ExportRequest": {
+        "description": "Layers (Pipes, each node type, Customers, Zones), the whole network or the map extent\n`bbox` [west, south, east, north] (EPSG:4326), the active filters ({layer: filter spec};\nonly those of the chosen layers apply) and the format.",
+        "properties": {
+          "bbox": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 4,
+                "minItems": 4,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bbox"
+          },
+          "filters": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/FilterLayer"
+            },
+            "title": "Filters",
+            "type": "object"
+          },
+          "format": {
+            "enum": [
+              "gpkg",
+              "xlsx"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "layers": {
+            "items": {
+              "$ref": "#/components/schemas/ExportLayer"
+            },
+            "minItems": 1,
+            "title": "Layers",
+            "type": "array"
+          },
+          "scope": {
+            "enum": [
+              "whole",
+              "extent"
+            ],
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "layers",
+          "scope",
+          "format"
+        ],
+        "title": "ExportRequest",
+        "type": "object"
+      },
       "FieldChange": {
         "description": "One changed attribute, as text (NULL for an empty value).",
         "properties": {
@@ -881,6 +955,20 @@
         ],
         "title": "FilterField",
         "type": "object"
+      },
+      "FilterLayer": {
+        "enum": [
+          "pipes",
+          "valves",
+          "junctions",
+          "hydrants",
+          "bulk_meters",
+          "pumps",
+          "reservoirs",
+          "sources",
+          "customers"
+        ],
+        "type": "string"
       },
       "FilterOption": {
         "description": "One option: `value` as a filter spec holds it, `code` as the tile property carries it.",
@@ -1178,6 +1266,38 @@
         "title": "IsolationResult",
         "type": "object"
       },
+      "IsolationTable": {
+        "description": "Summary & Valves' Export list (all four sheets), or the Affected Customers or Pipes tab.",
+        "properties": {
+          "failed_valve_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Failed Valve Ids",
+            "type": "array"
+          },
+          "pipe_id": {
+            "title": "Pipe Id",
+            "type": "integer"
+          },
+          "table": {
+            "enum": [
+              "isolation",
+              "isolation_customers",
+              "isolation_pipes"
+            ],
+            "title": "Table",
+            "type": "string"
+          }
+        },
+        "required": [
+          "table",
+          "pipe_id",
+          "failed_valve_ids"
+        ],
+        "title": "IsolationTable",
+        "type": "object"
+      },
       "Layer": {
         "description": "A layer whose features can be selected.",
         "enum": [
@@ -1371,6 +1491,34 @@
           "distance_m"
         ],
         "title": "MovedCustomer",
+        "type": "object"
+      },
+      "MovedCustomersTable": {
+        "description": "Moved Customers (n): the Customers a fix moved off `from_pipe` (its Asset Code; the\nPipe may be gone since).",
+        "properties": {
+          "customer_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Customer Ids",
+            "type": "array"
+          },
+          "from_pipe": {
+            "title": "From Pipe",
+            "type": "string"
+          },
+          "table": {
+            "const": "moved_customers",
+            "title": "Table",
+            "type": "string"
+          }
+        },
+        "required": [
+          "table",
+          "from_pipe",
+          "customer_ids"
+        ],
+        "title": "MovedCustomersTable",
         "type": "object"
       },
       "NearestPipe": {
@@ -2334,6 +2482,26 @@
         "title": "PipeCollection",
         "type": "object"
       },
+      "PipeCustomersTable": {
+        "description": "Show Customers (n): every Customer on the Pipe.",
+        "properties": {
+          "pipe_id": {
+            "title": "Pipe Id",
+            "type": "integer"
+          },
+          "table": {
+            "const": "pipe_customers",
+            "title": "Table",
+            "type": "string"
+          }
+        },
+        "required": [
+          "table",
+          "pipe_id"
+        ],
+        "title": "PipeCustomersTable",
+        "type": "object"
+      },
       "PipeDetail": {
         "description": "A Pipe. Derived: length_m, start_node, end_node, customer_count, zone.",
         "properties": {
@@ -2796,6 +2964,48 @@
         "title": "ReportParams",
         "type": "object"
       },
+      "ReportTable": {
+        "description": "A *Report: <name>* tab: the report's parameters, as for GET /api/reports/{name}.",
+        "properties": {
+          "filters": {
+            "additionalProperties": true,
+            "title": "Filters",
+            "type": "object"
+          },
+          "group_by": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Group By",
+            "type": "array"
+          },
+          "name": {
+            "$ref": "#/components/schemas/ReportName"
+          },
+          "table": {
+            "const": "report",
+            "title": "Table",
+            "type": "string"
+          },
+          "zone_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone Id"
+          }
+        },
+        "required": [
+          "table",
+          "name"
+        ],
+        "title": "ReportTable",
+        "type": "object"
+      },
       "RetryDelete": {
         "description": "Retry deleting the Pipe (after PIPE_HAS_CUSTOMERS).",
         "properties": {
@@ -2931,6 +3141,25 @@
         "title": "SearchResult",
         "type": "object"
       },
+      "SearchTable": {
+        "properties": {
+          "q": {
+            "title": "Q",
+            "type": "string"
+          },
+          "table": {
+            "const": "search",
+            "title": "Table",
+            "type": "string"
+          }
+        },
+        "required": [
+          "table",
+          "q"
+        ],
+        "title": "SearchTable",
+        "type": "object"
+      },
       "Session": {
         "description": "The signed-in user and their role.",
         "properties": {
@@ -3032,6 +3261,33 @@
         "title": "TraceResult",
         "type": "object"
       },
+      "TraceTable": {
+        "properties": {
+          "direction": {
+            "enum": [
+              "upstream",
+              "downstream"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "feature": {
+            "$ref": "#/components/schemas/TracedFeature"
+          },
+          "table": {
+            "const": "trace",
+            "title": "Table",
+            "type": "string"
+          }
+        },
+        "required": [
+          "table",
+          "feature",
+          "direction"
+        ],
+        "title": "TraceTable",
+        "type": "object"
+      },
       "TracedFeature": {
         "description": "A Pipe or a Node to trace from.",
         "properties": {
@@ -3053,6 +3309,21 @@
           "id"
         ],
         "title": "TracedFeature",
+        "type": "object"
+      },
+      "ValidationTable": {
+        "description": "The Validation (n) tab (Editors and Admins only, like Validate).",
+        "properties": {
+          "table": {
+            "const": "validation",
+            "title": "Table",
+            "type": "string"
+          }
+        },
+        "required": [
+          "table"
+        ],
+        "title": "ValidationTable",
         "type": "object"
       },
       "ZoneDetail": {
@@ -3742,6 +4013,141 @@
         "summary": "Update Customer",
         "tags": [
           "editing"
+        ]
+      }
+    },
+    "/api/export": {
+      "post": {
+        "description": "The header Export: the chosen layers with the active filters, for the whole network or\nthe map extent, as one GeoPackage (EPSG:32748) or one XLSX sheet per layer (points with\nlon/lat, Pipes with Length and no geometry). Written to `export_log`.\n\n422 EXPORT_TOO_LARGE over 250k features in a layer or past 120 s; INVALID_FILTER.\nRoles: all.",
+        "operationId": "exportLayers",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The export file (attachment)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rejection"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "Roles": []
+          }
+        ],
+        "summary": "Export Layers",
+        "tags": [
+          "export"
+        ]
+      }
+    },
+    "/api/export/table": {
+      "post": {
+        "description": "A dock table as XLSX: `table` names the tab and the other fields are the request that\nproduced it (Valve Isolation `isolation` gives the four-sheet Export list: Summary, Valves\nto close, Affected Customers, Pipes). The table is recomputed by its `db/` function and\nwritten to `export_log`. Roles: all; `validation` Editors and Admins (403 for a Viewer).",
+        "operationId": "exportTable",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "discriminator": {
+                  "mapping": {
+                    "isolation": "#/components/schemas/IsolationTable",
+                    "isolation_customers": "#/components/schemas/IsolationTable",
+                    "isolation_pipes": "#/components/schemas/IsolationTable",
+                    "moved_customers": "#/components/schemas/MovedCustomersTable",
+                    "pipe_customers": "#/components/schemas/PipeCustomersTable",
+                    "report": "#/components/schemas/ReportTable",
+                    "search": "#/components/schemas/SearchTable",
+                    "trace": "#/components/schemas/TraceTable",
+                    "validation": "#/components/schemas/ValidationTable"
+                  },
+                  "propertyName": "table"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/IsolationTable"
+                  },
+                  {
+                    "$ref": "#/components/schemas/TraceTable"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SearchTable"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ReportTable"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ValidationTable"
+                  },
+                  {
+                    "$ref": "#/components/schemas/PipeCustomersTable"
+                  },
+                  {
+                    "$ref": "#/components/schemas/MovedCustomersTable"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The export file (attachment)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rejection"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "Roles": []
+          }
+        ],
+        "summary": "Export Table",
+        "tags": [
+          "export"
         ]
       }
     },

@@ -1,4 +1,6 @@
 import { useState, type ReactNode } from "react";
+import type { TableExport } from "../export/download";
+import { ExportButton } from "../export/ExportButton";
 import { strings } from "../strings";
 
 /** One tab of the results dock: a dock table such as *Report: <name>*. */
@@ -7,6 +9,8 @@ export interface DockTab {
   id: string;
   title: string;
   content: ReactNode;
+  /** A tabular tab's Export XLSX: the request that produced the table (ui.md § Layout). */
+  exportTable?: TableExport;
 }
 
 export type DockHeight = "collapsed" | "mid" | "tall";
@@ -92,6 +96,7 @@ export function ResultsDock(props: Props) {
       <div className="dock-bar">
         <TabBar {...props} shown={shown} />
         <span className="spacer" />
+        {shown?.exportTable && <ExportButton key={shown.id} request={shown.exportTable} />}
         {HEIGHTS.map((h) => (
           <button
             key={h}

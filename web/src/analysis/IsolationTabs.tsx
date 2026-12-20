@@ -1,10 +1,13 @@
 import type { Dispatch } from "react";
 import type { AnalysisCustomer, IsolationResult } from "../api/client";
+import type { components } from "../api/schema";
 import { DataTable, type Column } from "../dock/DataTable";
 import type { DockTab } from "../dock/ResultsDock";
+import { ExportButton } from "../export/ExportButton";
 import type { MapFocus } from "../map/focus";
 import type { Selection } from "../map/selection";
 import { strings } from "../strings";
+import { ids } from "./highlight";
 import { isolationCounts, pipeRows, valveChips, type PipeRow } from "./isolation";
 import type { IsolationAction, IsolationState } from "./state";
 
@@ -18,6 +21,8 @@ const at = ({ lon, lat }: { lon: number; lat: number }): MapFocus => ({
 });
 
 const text = strings.isolation;
+
+type IsolationTable = components["schemas"]["IsolationTable"]["table"];
 
 /** The Customer columns of a dock table (Affected, Show and Moved Customers). */
 export const CUSTOMER_COLUMNS: readonly Column<AnalysisCustomer>[] = [
@@ -44,6 +49,11 @@ interface SummaryProps {
   failedValveIds: readonly number[];
   dispatch: Dispatch<IsolationAction>;
   zoomTo: ZoomTo;
+}
+
+/** The export request of an isolation table: the break and the Valves marked failed. */
+function exported(result: IsolationResult, table: IsolationTable) {
+  return { table, pipe_id: result.pipe_id, failed_valve_ids: ids(result.failed_valves) };
 }
 
 function Summary({ result, failedValveIds, dispatch, zoomTo }: SummaryProps) {
@@ -84,6 +94,7 @@ function Summary({ result, failedValveIds, dispatch, zoomTo }: SummaryProps) {
           </li>
         ))}
       </ul>
+      <ExportButton request={exported(result, "isolation")} label={strings.exporting.list} />
       <button
         type="button"
         onClick={() => {
@@ -104,6 +115,7 @@ function customersTab(result: IsolationResult, zoomTo: ZoomTo): DockTab {
   return {
     id: "isolation-customers",
     title,
+    exportTable: exported(result, "isolation_customers"),
     content: (
       <DataTable
         label={title}
@@ -124,6 +136,7 @@ function pipesTab(result: IsolationResult, zoomTo: ZoomTo): DockTab {
   return {
     id: "isolation-pipes",
     title,
+    exportTable: exported(result, "isolation_pipes"),
     content: (
       <DataTable
         label={title}

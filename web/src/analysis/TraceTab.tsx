@@ -21,6 +21,7 @@ export function traceTab(
   return {
     id: TRACE_TAB,
     title,
+    exportTable: { table: "trace", feature: result.feature, direction: result.direction },
     content: (
       <div className="trace-result">
         <p>

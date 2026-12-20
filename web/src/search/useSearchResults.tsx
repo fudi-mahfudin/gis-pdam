@@ -41,6 +41,7 @@ export function useSearchResults(
           openTab({
             id: "search",
             title: strings.search.resultsTab(results.length),
+            exportTable: { table: "search", q },
             content: <SearchResultsTable results={results} onRowClick={goTo} />,
           });
         });

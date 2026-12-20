@@ -4,6 +4,7 @@
 (CODING_STANDARDS.md § api/ is thin); network/admin.py writes them with network/writes.py.
 """
 
+from django.contrib.postgres.fields import ArrayField
 from django.db import models
 
 
@@ -43,3 +44,29 @@ class GolonganTarif(models.Model):
 
     def __str__(self) -> str:
         return f"{self.code} {self.name}"
+
+
+class ExportLog(models.Model):
+    """One export (US-29): who exported what and when. Written only by api/endpoints/exporting.py
+    with SQL; read-only in /admin/, which only Admins reach."""
+
+    id = models.BigAutoField(primary_key=True)
+    at = models.DateTimeField()
+    actor = models.TextField()
+    kind = models.TextField()
+    layers = ArrayField(models.TextField(), null=True)
+    table_name = models.TextField(null=True)  # noqa: DJ001 -- NULL for a header export (dbmate's CHECK)
+    format = models.TextField()
+    scope = models.JSONField()
+    filters = models.JSONField()
+    row_counts = models.JSONField()
+
+    class Meta:
+        managed = False
+        db_table = 'network"."export_log'
+        ordering = ("-at",)
+        verbose_name = "export log entry"
+        verbose_name_plural = "export log"
+
+    def __str__(self) -> str:
+        return f"{self.at:%Y-%m-%d %H:%M} {self.actor} {self.kind}"

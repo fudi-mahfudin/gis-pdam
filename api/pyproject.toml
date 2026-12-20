@@ -11,6 +11,7 @@ dependencies = [
     "psycopg[binary]>=3.2",
     "whitenoise>=6.9",
     "django-axes>=8,<10",
+    "openpyxl>=3.1",
 ]
 
 [dependency-groups]
@@ -21,6 +22,7 @@ dev = [
     "pytest-django>=4.11",
     "ruff>=0.14",
     "time-machine>=2.16",
+    "types-openpyxl>=3.1.5.20261220",
 ]
 
 [tool.uv]

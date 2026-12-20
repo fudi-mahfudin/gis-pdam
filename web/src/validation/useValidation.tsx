@@ -42,6 +42,7 @@ export function useValidation(role: Role, goTo: GoTo, openTab: (tab: DockTab) =>
     openTab({
       id: "validation",
       title: text.tab(findings.length),
+      exportTable: { table: "validation" },
       content: (
         <DataTable
           label={text.tab(findings.length)}

@@ -118,6 +118,7 @@ A fixed field set per layer (no expression builder). Fields combine with AND, an
 - **Header Export** (all roles) opens a dialog: layers (Pipes, Nodes per type, Customers, Zones), scope (whole network / current map extent), format **GeoPackage** (all chosen layers in one file, EPSG:32748) or **XLSX** (one sheet per layer; points get lon/lat WGS84 columns; Pipes carry Length (m) and no geometry). Active layer filters always apply.
 - Above 250k features per layer, or past 120 s, the export is rejected with "narrow the filters/extent or use QGIS".
 - Every export (header, dock table, report) is recorded in `export_log`.
+- *(S16)* The dialog starts with no layer ticked, whole network and GeoPackage; Export is enabled once a layer is ticked, and the dialog closes when the download starts. A rejection shows its message in the dialog. A tabular dock tab's **Export XLSX** sits in the dock bar (right of the tabs) and exports the shown tab; *Summary & Valves* has no table, so its **Export list** button is in the tab. The sheet columns are the `db/` keys (`nomor_sambungan`, `asset_code`, …), not the on-screen headings.
 
 ## Validation
 

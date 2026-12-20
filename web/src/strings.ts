@@ -1,5 +1,6 @@
 import { customers } from "./strings/customers";
 import { edit } from "./strings/edit";
+import { exporting } from "./strings/export";
 import { validation } from "./strings/validation";
 
 /** Every user-facing string, used by key so the UI can be translated later. */
@@ -18,6 +19,7 @@ export const strings = {
   },
   edit,
   customers,
+  exporting,
   roles: {
     admin: "Admin",
     editor: "Editor",

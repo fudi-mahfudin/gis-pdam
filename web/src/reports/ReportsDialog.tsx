@@ -1,7 +1,7 @@
 import { useId } from "react";
 import type { FilterSpecs } from "../map/filters";
 import { strings } from "../strings";
-import { columnLabel, type Report, type ReportOptions } from "./report";
+import { columnLabel, type Report, type ReportOptions, type ReportRequest } from "./report";
 import { useReportChoice, type Choice } from "./useReportChoice";
 
 /** A Zone the report can be scoped to: its id and code. */
@@ -14,7 +14,7 @@ interface Props {
   /** The user's active filter specs; the server applies the ones each report uses. */
   specs: FilterSpecs;
   zones: readonly ZoneOption[];
-  onResult: (report: Report) => void;
+  onResult: (report: Report, request: ReportRequest) => void;
   onClose: () => void;
 }
 

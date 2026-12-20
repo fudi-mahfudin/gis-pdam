@@ -35,7 +35,7 @@ function FixButtons({
       <button
         type="button"
         onClick={() => {
-          openTab(showCustomersTab(customers, goTo));
+          openTab(showCustomersTab(pipeId, customers, goTo));
         }}
       >
         {text.showCustomers(customers.length)}

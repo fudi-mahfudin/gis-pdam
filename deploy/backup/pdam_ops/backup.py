@@ -14,17 +14,9 @@ from pdam_ops.retention import dump_name, managed_dumps, prune
 
 log = logging.getLogger("pdam_ops.backup")
 
-# export_log is kept 2 years (docs/spec/prd.md § Retention). The table arrives with Export
-# (S16); until then the purge has nothing to do.
-PURGE_EXPORT_LOG = """
-DO $$
-BEGIN
-    IF to_regclass('network.export_log') IS NOT NULL THEN
-        DELETE FROM network.export_log WHERE at < now() - interval '2 years';
-    END IF;
-END
-$$;
-"""
+# export_log is kept 2 years (docs/spec/prd.md § Retention), by its timestamp `at`
+# (db/migrations/20261220002700_export.sql).
+PURGE_EXPORT_LOG = "DELETE FROM network.export_log WHERE at < now() - interval '2 years';\n"
 
 
 def take_backup(directory: Path) -> Path:

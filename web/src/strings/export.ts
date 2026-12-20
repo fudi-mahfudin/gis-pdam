@@ -1,0 +1,31 @@
+/** The Export strings (header Export, dock Export XLSX), part of `strings` (src/strings.ts). */
+export const exporting = {
+  button: "Export",
+  title: "Export",
+  layers: "Layers",
+  scope: "Scope",
+  whole: "Whole network",
+  extent: "Current map extent",
+  format: "Format",
+  formats: { gpkg: "GeoPackage", xlsx: "XLSX" },
+  filtersApply: "Active layer filters apply.",
+  run: "Export",
+  running: "Exporting…",
+  cancel: "Cancel",
+  failed: "The export failed.",
+  xlsx: "Export XLSX",
+  list: "Export list",
+  /** The header Export's layers (network.export_columns()). */
+  layerNames: {
+    pipes: "Pipes",
+    valves: "Valves",
+    junctions: "Junctions",
+    hydrants: "Hydrants",
+    bulk_meters: "Bulk Meters",
+    pumps: "Pumps",
+    reservoirs: "Reservoirs",
+    sources: "Sources",
+    customers: "Customers",
+    zones: "Zones",
+  },
+} as const;
