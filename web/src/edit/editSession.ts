@@ -31,6 +31,20 @@ function refreshNetwork(map: MapLibreMap, changeSet: ChangeSet | null): void {
   if (!changeSet || changeSet.updated.customers.length > 0) map.refreshTiles("customers");
 }
 
+/** How long the screen takes to apply a new selection (React render, then setFilter). */
+const SELECTION_SETTLES_MS = 100;
+
+/**
+ * Reloads the network tiles once the selection has settled after a write. Selecting the new feature
+ * changes the highlight layers' filters, which re-lays out the loaded tiles in MapLibre's worker
+ * from the tile data it holds; a reload in flight at that moment is overwritten by the old tile.
+ */
+function refreshWhenSettled(map: MapLibreMap, changeSet: ChangeSet): void {
+  setTimeout(() => {
+    refreshNetwork(map, changeSet);
+  }, SELECTION_SETTLES_MS);
+}
+
 /**
  * One Edit Mode session on `map`: the viewport's Pipes and Nodes for snapping (reloaded on every
  * move), terra-draw, and the writes. Each write sends an intent and applies the change set the
@@ -97,7 +111,7 @@ export class EditSession {
     }
     this.events.onRejection(null);
     this.setData(this.data.apply(result.changeSet));
-    refreshNetwork(this.map, result.changeSet);
     this.events.onSelect(result.changeSet.feature);
+    refreshWhenSettled(this.map, result.changeSet);
   };
 }

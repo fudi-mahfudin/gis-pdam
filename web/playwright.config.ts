@@ -17,5 +17,11 @@ export default defineConfig({
       name: "chromium",
       use: { ...devices["Desktop Chrome"], viewport: { width: 1366, height: 768 } },
     },
+    // The ADR 0004 gate holds in Firefox too: the editing tests run there as well.
+    {
+      name: "firefox",
+      testMatch: /editing\.spec\.ts/,
+      use: { ...devices["Desktop Firefox"], viewport: { width: 1366, height: 768 } },
+    },
   ],
 });
