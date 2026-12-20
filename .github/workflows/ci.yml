@@ -31,7 +31,7 @@ jobs:
         working-directory: web
         run: |
           pnpm install --frozen-lockfile
-          pnpm exec playwright install --with-deps chromium
+          pnpm exec playwright install --with-deps chromium firefox
 
       - name: Lint
         run: just lint
@@ -43,7 +43,10 @@ jobs:
         run: just fetch-data
 
       - name: Test
-        run: just test
+        # E2E_FIREFOX: the editing tests also run in Firefox (ADR 0004 gate), which needs a display.
+        env:
+          E2E_FIREFOX: "1"
+        run: xvfb-run -a just test
 
       - name: Upload Playwright report
         if: failure()

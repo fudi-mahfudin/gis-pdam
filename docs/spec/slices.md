@@ -214,7 +214,7 @@ Acceptance lines name the test layer in brackets: `[db]` pytest against PostGIS,
 - `api/`: `POST /api/pipes`, `POST /api/pipes/{id}/insert-node`, `GET /api/{layer}?bbox=`. Auto-Junction at a free endpoint. `SET LOCAL app.user`. `audit_tx` operations. Mapping to 422/409.
 - `web/`: the **Edit Mode** toggle (Editors/Admins, red while on); header tools **Draw Pipe** and **Place Node on Pipe**; terra-draw for drawing; **our snapping module** (flatbush over the bbox GeoJSON, ≈10 px vertex + edge snap behind `toCustom`, full-degree Nodes excluded); applying change sets to the map and the index; the **rejection banner** with rule code; new features selected straight away; the tool hint.
 
-**Rule codes:** `STALE_VERSION` (topology), `FEATURE_NOT_FOUND`.
+**Rule codes:** `STALE_VERSION` (topology), `FEATURE_NOT_FOUND`. *(S7)* Also `POINT_NOT_ON_PIPE` (schema.md § Rule codes).
 
 **Acceptance**
 - Given Edit Mode, when an Editor draws a Pipe from an existing Junction to the middle of another Pipe, then that Pipe is split at a new Junction, the new Pipe connects to it, and the map shows all three Pipes without a reload. `[e2e]`
