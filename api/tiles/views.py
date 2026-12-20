@@ -12,7 +12,9 @@ from accounts.auth import require_role
 from accounts.roles import ALL_ROLES
 
 # Layer name in the URL → its `db/` function, `network.tile_<layer>(z, x, y)`.
-TILE_FUNCTIONS = {"zones": "network.tile_zones"}
+TILE_FUNCTIONS = {
+    layer: f"network.tile_{layer}" for layer in ("zones", "pipes", "nodes", "customers")
+}
 
 MAX_ZOOM = 24
 

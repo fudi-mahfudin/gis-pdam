@@ -16,14 +16,15 @@ dev = [
 package = false
 
 [tool.pytest.ini_options]
-# The tool runs from deploy/backup in its image (stdlib only); tests import it from there.
-pythonpath = ["backup"]
+# The ops tool runs from deploy/backup in its image and the perf harness from deploy/perf (both
+# stdlib only); tests import them from there.
+pythonpath = ["backup", "perf"]
 testpaths = ["tests/unit"]
 addopts = "--strict-markers"
 
 [tool.mypy]
 strict = true
 warn_unused_ignores = true
-mypy_path = "backup"
-files = ["backup", "tests"]
+mypy_path = "backup:perf"
+files = ["backup", "perf", "tests"]
 explicit_package_bases = true

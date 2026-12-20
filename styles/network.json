@@ -32,6 +32,30 @@
       ],
       "minzoom": 0,
       "maxzoom": 16
+    },
+    "pipes": {
+      "type": "vector",
+      "tiles": [
+        "/tiles/pipes/{z}/{x}/{y}.pbf"
+      ],
+      "minzoom": 12,
+      "maxzoom": 16
+    },
+    "nodes": {
+      "type": "vector",
+      "tiles": [
+        "/tiles/nodes/{z}/{x}/{y}.pbf"
+      ],
+      "minzoom": 14,
+      "maxzoom": 16
+    },
+    "customers": {
+      "type": "vector",
+      "tiles": [
+        "/tiles/customers/{z}/{x}/{y}.pbf"
+      ],
+      "minzoom": 15,
+      "maxzoom": 16
     }
   },
   "layers": [
@@ -76,6 +100,279 @@
       "paint": {
         "line-color": "#1f78b4",
         "line-width": 2
+      }
+    },
+    {
+      "id": "pipes-service",
+      "type": "line",
+      "source": "pipes",
+      "source-layer": "pipes",
+      "minzoom": 15,
+      "filter": [
+        "==",
+        [
+          "get",
+          "cls"
+        ],
+        "S"
+      ],
+      "layout": {
+        "line-cap": "round"
+      },
+      "paint": {
+        "line-color": "#8c564b",
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          12,
+          1,
+          18,
+          2
+        ],
+        "line-dasharray": [
+          2,
+          1
+        ]
+      }
+    },
+    {
+      "id": "pipes-distribution",
+      "type": "line",
+      "source": "pipes",
+      "source-layer": "pipes",
+      "minzoom": 12,
+      "filter": [
+        "==",
+        [
+          "get",
+          "cls"
+        ],
+        "D"
+      ],
+      "layout": {
+        "line-cap": "round",
+        "line-sort-key": [
+          "match",
+          [
+            "get",
+            "ord"
+          ],
+          "P",
+          4,
+          "S",
+          3,
+          "T",
+          2,
+          1
+        ]
+      },
+      "paint": {
+        "line-color": [
+          "match",
+          [
+            "get",
+            "ord"
+          ],
+          "P",
+          "#e31a1c",
+          "S",
+          "#ff7f00",
+          "T",
+          "#33a02c",
+          "L",
+          "#9e9ac8",
+          "#999999"
+        ],
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          12,
+          [
+            "match",
+            [
+              "get",
+              "ord"
+            ],
+            "P",
+            2,
+            "S",
+            1.5,
+            "T",
+            1,
+            0.75
+          ],
+          18,
+          [
+            "match",
+            [
+              "get",
+              "ord"
+            ],
+            "P",
+            5,
+            "S",
+            4,
+            "T",
+            3,
+            2
+          ]
+        ]
+      }
+    },
+    {
+      "id": "pipes-transmission",
+      "type": "line",
+      "source": "pipes",
+      "source-layer": "pipes",
+      "minzoom": 12,
+      "filter": [
+        "==",
+        [
+          "get",
+          "cls"
+        ],
+        "T"
+      ],
+      "layout": {
+        "line-cap": "round"
+      },
+      "paint": {
+        "line-color": "#6a3d9a",
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          12,
+          3,
+          18,
+          7
+        ]
+      }
+    },
+    {
+      "id": "nodes-other",
+      "type": "circle",
+      "source": "nodes",
+      "source-layer": "nodes",
+      "minzoom": 14,
+      "filter": [
+        "!=",
+        [
+          "get",
+          "type"
+        ],
+        "V"
+      ],
+      "paint": {
+        "circle-color": [
+          "match",
+          [
+            "get",
+            "type"
+          ],
+          "J",
+          "#636363",
+          "H",
+          "#e7298a",
+          "M",
+          "#1b9e77",
+          "P",
+          "#d95f02",
+          "R",
+          "#1f78b4",
+          "S",
+          "#08306b",
+          "#999999"
+        ],
+        "circle-radius": [
+          "match",
+          [
+            "get",
+            "type"
+          ],
+          "J",
+          2.5,
+          [
+            "R",
+            "S"
+          ],
+          7,
+          5
+        ],
+        "circle-stroke-color": "#ffffff",
+        "circle-stroke-width": 1
+      }
+    },
+    {
+      "id": "nodes-valves",
+      "type": "circle",
+      "source": "nodes",
+      "source-layer": "nodes",
+      "minzoom": 14,
+      "filter": [
+        "==",
+        [
+          "get",
+          "type"
+        ],
+        "V"
+      ],
+      "paint": {
+        "circle-color": [
+          "match",
+          [
+            "get",
+            "np"
+          ],
+          "O",
+          "#252525",
+          "C",
+          "#d7301f",
+          "#252525"
+        ],
+        "circle-radius": 4,
+        "circle-stroke-color": "#ffffff",
+        "circle-stroke-width": 1.5
+      }
+    },
+    {
+      "id": "customers",
+      "type": "circle",
+      "source": "customers",
+      "source-layer": "customers",
+      "minzoom": 15,
+      "paint": {
+        "circle-color": [
+          "match",
+          [
+            "get",
+            "st"
+          ],
+          "A",
+          "#00a6d6",
+          "T",
+          "#fdb863",
+          "D",
+          "#bdbdbd",
+          "#999999"
+        ],
+        "circle-radius": 3,
+        "circle-stroke-color": "#ffffff",
+        "circle-stroke-width": 0.5
       }
     }
   ]

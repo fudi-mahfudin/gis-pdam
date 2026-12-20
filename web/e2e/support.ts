@@ -39,16 +39,31 @@ export function collectZoneCodes(page: Page): Set<string> {
   return codes;
 }
 
-/** Share of the map's pixels tinted by the Zone colour (#1f78b4) over the white basemap stub. */
-export async function zoneColouredShare(page: Page): Promise<number> {
+type Rgb = readonly [number, number, number];
+
+/** Share of the map's pixels that `matches` picks out (over the white basemap stub). */
+export async function colouredShare(page: Page, matches: (rgb: Rgb) => boolean): Promise<number> {
   const png = PNG.sync.read(await page.getByTestId("map").screenshot());
-  let blue = 0;
+  let hits = 0;
   for (let i = 0; i < png.data.length; i += 4) {
-    const [r = 0, , b = 0] = png.data.subarray(i, i + 3);
-    if (b - r > 20) blue++;
+    const [r = 0, g = 0, b = 0] = png.data.subarray(i, i + 3);
+    if (matches([r, g, b])) hits++;
   }
-  return blue / (png.width * png.height);
+  return hits / (png.width * png.height);
 }
+
+/** Share of the map's pixels tinted by the Zone colour (#1f78b4). */
+export function zoneColouredShare(page: Page): Promise<number> {
+  return colouredShare(page, ([r, , b]) => b - r > 20);
+}
+
+/** Share of the map's pixels drawn in the Primary Distribution Pipe red (#e31a1c). */
+export function primaryPipeShare(page: Page): Promise<number> {
+  return colouredShare(page, ([r, g, b]) => r - g > 80 && r - b > 80);
+}
+
+/** The e2e stack holds the Karawaci dataset (`just test-e2e` loads it when it is present). */
+export const KARAWACI = process.env.E2E_DATASET === "karawaci";
 
 export async function expectAttribution(page: Page, text: RegExp, absent: RegExp): Promise<void> {
   const attribution = page.locator(".maplibregl-ctrl-attrib");

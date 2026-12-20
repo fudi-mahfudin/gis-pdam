@@ -68,6 +68,10 @@ DATABASES = {
     "default": dj_database_url.parse(
         os.environ.get("DATABASE_URL", "postgres://localhost/pdam"),
         engine="django.contrib.gis.db.backends.postgis",
+        # Keep each worker's connection: a new backend pays PostGIS's load and the tile
+        # functions' planning on its first tile (~0.5 s), which the tile p95 cannot afford.
+        conn_max_age=600,
+        conn_health_checks=True,
     )
 }
 

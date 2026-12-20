@@ -20,6 +20,30 @@ export const strings = {
   layers: {
     title: "Layers & legend",
     basemap: "Basemap",
+    network: "Network layers",
+    groups: {
+      zones: "Zones",
+      transmission: "Transmission Pipes",
+      distribution: "Distribution Pipes",
+      service: "Service Pipes",
+      valves: "Valves",
+      otherNodes: "Other Nodes",
+      customers: "Customers",
+    },
+    /** Legend labels per short code (network.coded_values.short_code). */
+    codes: {
+      distribution: { P: "Primary", S: "Secondary", T: "Tertiary", L: "Pelayanan" },
+      valves: { O: "Open", C: "Closed" },
+      otherNodes: {
+        J: "Junction",
+        H: "Hydrant",
+        M: "Bulk Meter",
+        P: "Pump",
+        R: "Reservoir",
+        S: "Source",
+      },
+      customers: { A: "Active", T: "Temporarily Closed", D: "Disconnected" },
+    } as Partial<Record<string, Record<string, string>>>,
   },
   basemaps: {
     osm: "OpenStreetMap",

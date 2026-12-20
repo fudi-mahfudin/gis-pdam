@@ -41,3 +41,10 @@ def client_for(role: Role | None) -> Client:
     client = Client()
     client.force_login(make_user(f"user-{role or 'none'}", role))
     return client
+
+
+@pytest.fixture
+def fixture_network(fixture_zones: None) -> None:
+    """The hand-made network of db/fixtures/network.sql, in Zone ZN-01."""
+    with connection.cursor() as cursor:
+        cursor.execute((FIXTURES / "network.sql").read_text())

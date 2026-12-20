@@ -3,11 +3,11 @@
 import pytest
 from django.test import Client
 
-TILE = "/tiles/zones/11/1630/1059.pbf"
+TILES = [f"/tiles/{layer}/16/52174/33896.pbf" for layer in ("zones", "pipes", "nodes", "customers")]
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("path", ["/api/auth/me", "/api/openapi.json", "/api/docs", TILE])
+@pytest.mark.parametrize("path", ["/api/auth/me", "/api/openapi.json", "/api/docs", *TILES])
 def test_api_and_tiles_answer_401(path: str) -> None:
     assert Client().get(path).status_code == 401
 

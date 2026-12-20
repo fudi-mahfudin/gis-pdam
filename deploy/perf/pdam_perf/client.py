@@ -1,0 +1,69 @@
+"""One signed-in browser-like client of the stack: a cookie session over kept-alive HTTPS."""
+
+import gzip
+import http.client
+import json
+import ssl
+import threading
+import time
+from http.cookies import SimpleCookie
+from urllib.parse import urlsplit
+
+
+class Client:
+    """A user's session. Like a browser, each thread reuses its own connection (keep-alive).
+
+    `tls internal` certificates are not checked: this is a LAN test stack.
+    """
+
+    def __init__(self, base_url: str) -> None:
+        self.base_url = base_url.rstrip("/")
+        url = urlsplit(self.base_url)
+        self.host, self.port = url.hostname or "localhost", url.port or 443
+        self.context = ssl.create_default_context()
+        self.context.check_hostname = False
+        self.context.verify_mode = ssl.CERT_NONE
+        self.cookies: dict[str, str] = {}
+        self.local = threading.local()
+
+    def _connection(self) -> http.client.HTTPSConnection:
+        connection: http.client.HTTPSConnection | None = getattr(self.local, "connection", None)
+        if connection is None:
+            connection = http.client.HTTPSConnection(
+                self.host, self.port, context=self.context, timeout=60
+            )
+            self.local.connection = connection
+        return connection
+
+    def _request(self, path: str, body: bytes | None = None) -> bytes:
+        headers = {
+            "Accept-Encoding": "gzip",
+            "Origin": self.base_url,
+            "Cookie": "; ".join(f"{k}={v}" for k, v in self.cookies.items()),
+        }
+        if body is not None:
+            headers |= {"Content-Type": "application/json"}
+            headers |= {"X-CSRFToken": self.cookies.get("csrftoken", "")}
+        connection = self._connection()
+        connection.request("POST" if body is not None else "GET", path, body, headers)
+        response = connection.getresponse()
+        data = response.read()
+        for header in response.headers.get_all("Set-Cookie") or []:
+            self.cookies |= {k: m.value for k, m in SimpleCookie(header).items()}
+        if response.status >= 400:
+            raise RuntimeError(f"{path}: HTTP {response.status}")
+        return gzip.decompress(data) if response.getheader("Content-Encoding") == "gzip" else data
+
+    def get(self, path: str) -> bytes:
+        return self._request(path)
+
+    def timed_get(self, path: str) -> float:
+        """Seconds until the whole response of GET `path` has arrived."""
+        started = time.perf_counter()
+        self._request(path)
+        return time.perf_counter() - started
+
+    def sign_in(self, username: str, password: str) -> None:
+        self.get("/api/auth/csrf")
+        credentials = {"username": username, "password": password}
+        self._request("/api/auth/login", json.dumps(credentials).encode())

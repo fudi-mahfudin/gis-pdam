@@ -19,6 +19,10 @@ e2e_project := env("PDAM_E2E_PROJECT", "pdam-e2e")
 e2e_compose := "docker compose --project-directory deploy -p " + e2e_project + " --env-file deploy/tests/test.env -f deploy/compose.yaml"
 e2e_https_port := env("HTTPS_PORT", "18443")
 
+# The performance stack: the real images on the e2e ports, under a project of its own.
+perf_project := env("PDAM_PERF_PROJECT", "pdam-perf")
+perf_compose := "docker compose --project-directory deploy -p " + perf_project + " --env-file deploy/tests/test.env -f deploy/compose.yaml"
+
 default:
     @just --list
 
@@ -67,7 +71,7 @@ dev-seed password=env("PDAM_DEV_PASSWORD", "pdam-dev-password"):
 lint: lint-repo lint-db lint-api lint-web lint-styles lint-deploy lint-gen
 
 lint-repo:
-    python3 scripts/check_file_length.py api db/tests deploy/backup deploy/tests generator scripts
+    python3 scripts/check_file_length.py api db/tests deploy/backup deploy/perf deploy/tests generator scripts
     python3 scripts/check_orm_writes.py api
     cd db && uv run --frozen ruff check ../scripts && uv run --frozen ruff format --check ../scripts
 
@@ -115,6 +119,7 @@ test-db-api:
     set -euo pipefail
     trap '{{test_compose}} down -v --remove-orphans' EXIT
     just _test-stack
+    just _test-karawaci
     (cd db && uv run --frozen pytest)
     {{test_compose}} run --rm --no-deps api pytest
 
@@ -123,6 +128,20 @@ _test-stack:
     {{test_compose}} up -d --build --wait db
     {{test_compose}} build api
     {{test_compose}} run --rm --no-deps api sh -c "dbmate --wait up && python manage.py migrate --noinput"
+
+# Load the Karawaci dataset (PDAM_KARAWACI_GPKG, default where `just fetch-data` puts it) into
+# database `karawaci` of the test stack, for the db/ tests that need it; skipped without the file.
+_test-karawaci:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    file=${PDAM_KARAWACI_GPKG:-generator/out/karawaci.gpkg}
+    [ -f "$file" ] || { echo "No $file: the Karawaci db/ tests will skip."; exit 0; }
+    dir=$(cd "$(dirname "$file")" && pwd)
+    {{test_compose}} exec -T db sh -c \
+        'dropdb -U "$POSTGRES_USER" --if-exists karawaci && createdb -U "$POSTGRES_USER" karawaci'
+    {{test_compose}} run --rm --no-deps -T -v "$dir:/load:ro" api sh -c \
+        'export DATABASE_URL=$(echo "$DATABASE_URL" | sed "s|/[^/?]*?|/karawaci?|") \
+        && dbmate --wait up && python manage.py load_data "/load/$1"' sh "$(basename "$file")"
 
 # `[ops]` checks that need no stack (backup retention).
 test-ops:
@@ -138,6 +157,7 @@ test-web:
     cd web && pnpm run test
 
 # `[ops]` and `[e2e]`: bring the real stack up like `just up`, check it, run Playwright, remove it.
+# PDAM_KARAWACI_GPKG (default: where `just fetch-data` puts it) is the dataset Playwright runs on.
 test-e2e:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -148,8 +168,33 @@ test-e2e:
     deploy/tests/check_stack.sh "{{e2e_compose}}" "https://localhost:{{e2e_https_port}}"
     deploy/tests/seed.sh "{{e2e_compose}}" "e2e-password-123"
     (cd deploy && PDAM_PROJECT="{{e2e_project}}" PDAM_ENV_FILE=deploy/tests/test.env uv run --frozen pytest tests/stack)
+    # Playwright runs on the Karawaci dataset when it is present, else on the fixture Zones.
+    file=${PDAM_KARAWACI_GPKG:-generator/out/karawaci.gpkg}
+    dataset=fixture
+    if [ -f "$file" ]; then
+        echo replace | PDAM_PROJECT="{{e2e_project}}" PDAM_ENV_FILE=deploy/tests/test.env \
+            just load-data --replace "$file"
+        dataset=karawaci
+    fi
     (cd web && pnpm install --frozen-lockfile --silent)
-    (cd web && E2E_BASE_URL="https://localhost:{{e2e_https_port}}" E2E_PASSWORD="e2e-password-123" pnpm run e2e)
+    (cd web && E2E_BASE_URL="https://localhost:{{e2e_https_port}}" E2E_PASSWORD="e2e-password-123" \
+        E2E_DATASET=$dataset pnpm run e2e)
+
+# `[perf]`: start a stack, load the dataset, run p95 per scenario with 5 concurrent clients, remove it.
+# The dataset file is PDAM_KARAWACI_GPKG (default: where `just fetch-data` puts it).
+perf dataset="karawaci":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    file=${PDAM_KARAWACI_GPKG:-generator/out/karawaci.gpkg}
+    [ -f "$file" ] || { echo "$file: no such file (run \`just fetch-data\` first?)" >&2; exit 1; }
+    trap '{{perf_compose}} down -v --remove-orphans' EXIT
+    {{perf_compose}} up -d --build --wait db api proxy
+    {{perf_compose}} exec -T -e PDAM_USER_PASSWORD=perf-password-123 api python manage.py ensure_user perf viewer
+    dir=$(cd "$(dirname "$file")" && pwd)
+    {{perf_compose}} run --rm --no-deps -T -v "$dir:/load:ro" api \
+        python manage.py load_data "/load/$(basename "$file")"
+    (cd deploy/perf && python3 -m pdam_perf --base-url "https://localhost:{{e2e_https_port}}" \
+        --username perf --password perf-password-123 --dataset {{dataset}})
 
 # Regenerate the OpenAPI document and the typed web/ client from the api.
 gen-client:

@@ -51,6 +51,7 @@ Code, name, **Kelompok** (I / II / III / Khusus). It is seeded by migration with
 
 - Coded values are stored as the exact words of this spec (`In Service`, `Air Release`, `Temporarily Closed`, `½"`, …) and listed in `network.coded_values (domain, value, sort_order)`. Clients read the lists from there. The Staging Contract uses the same words.
 - Nodes are one table, `network.nodes`, with a `node_type` column. A type-specific attribute set on another node type (e.g. a Junction with a Valve Kind) is `INVALID_VALUE`. On a Valve, Valve Kind, Normal Position and Operable are required (analysis needs them); every other type-specific attribute is optional.
+- *(S5b)* Each coded value also has a `short_code` (unique per domain), the code tiles carry and styles match on.
 - Required coded attributes: Node type and Asset Status (Nodes); Pipe Class, Material, Nominal Diameter and Asset Status (Pipes); Customer Status (Customers); Kelompok (Golongan Tarif). A missing one is `INVALID_VALUE`. Golongan Tarif, Name and Address are optional on a Customer.
 
 ## Relationships
@@ -136,6 +137,7 @@ The implementing slice may add codes. It adds each one to this table along with 
 | Function | Purpose |
 |---|---|
 | `network.tile_<layer>(z, x, y)` | `STABLE` MVT per layer, zoom-gated, filter fields as properties |
+| `network.pipe_zone_id(geom)`, `network.point_zone_id(geom)` | The derived Zone of a Pipe (most of its length) or of a Node/Customer; NULL outside every Zone |
 | `network.search(q, limit)` | pg_trgm case-insensitive substring over the search keys (see [ui.md § Search](ui.md#search)); exact code matches rank first |
 | `network.<layer>_filtered(spec jsonb)` | One per layer; the only place a filter spec becomes SQL. Used by Export and reports |
 | `network.report_pipe_length(group_by text[], filters jsonb, zone_id)` and siblings | The four reports, `STABLE` |

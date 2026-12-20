@@ -1,0 +1,97 @@
+"""The named scenarios: each returns its timings (seconds) for `clients` concurrent clients.
+
+Karawaci targets: prd.md § Non-functional requirements (p95, 5 concurrent users).
+"""
+
+import random
+import re
+import time
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+
+from pdam_perf.client import Client
+from pdam_perf.tiles import area_tiles, viewport_tiles
+
+# Each vector source's minzoom (styles/network.json): a browser asks for no tile below it.
+LAYER_MINZOOM = {"zones": 0, "pipes": 12, "nodes": 14, "customers": 15}
+# The map's initial view (styles/network.json) in the map area of a 1366x768 screen (ui.md).
+INITIAL_VIEW = (106.615, -6.1825, 13)
+MAP_SIZE = (1366 - 330, 768 - 48)
+# A browser opens about this many requests to the app at once.
+BROWSER_CONNECTIONS = 6
+
+
+@dataclass(frozen=True)
+class Run:
+    """Where and as whom the scenarios run."""
+
+    base_url: str
+    username: str
+    password: str
+    clients: int
+    bbox: tuple[float, float, float, float]
+
+    def client(self) -> Client:
+        client = Client(self.base_url)
+        client.sign_in(self.username, self.password)
+        return client
+
+
+def tile_path(layer: str, z: int, x: int, y: int) -> str:
+    return f"/tiles/{layer}/{z}/{x}/{y}.pbf"
+
+
+def tile_sample(bbox: tuple[float, float, float, float]) -> list[str]:
+    """Every tile a browser could ask for over the area, z12-z16, for each layer."""
+    return [
+        tile_path(layer, z, x, y)
+        for z, x, y in area_tiles(bbox, [12, 13, 14, 15, 16])
+        for layer, minzoom in LAYER_MINZOOM.items()
+        if z >= minzoom
+    ]
+
+
+def _each_client(run: Run, work: Callable[[Client, int], list[float]]) -> list[float]:
+    clients = [run.client() for _ in range(run.clients)]
+    with ThreadPoolExecutor(run.clients) as pool:
+        timings = pool.map(work, clients, range(run.clients))
+    return [t for client_timings in timings for t in client_timings]
+
+
+def tiles(run: Run) -> list[float]:
+    """Every client fetches the whole tile sample, in its own shuffled order (uncached)."""
+    sample = tile_sample(run.bbox)
+
+    def work(client: Client, seed: int) -> list[float]:
+        paths = random.Random(seed).sample(sample, len(sample))
+        return [client.timed_get(path) for path in paths]
+
+    return _each_client(run, work)
+
+
+def _assets(index_html: str) -> list[str]:
+    return re.findall(r'(?:src|href)="(/assets/[^"]+)"', index_html)
+
+
+def initial_map_load(run: Run) -> list[float]:
+    """Each client opens the map cold: the page, its assets, the session and the first tiles.
+
+    Basemap tiles come from the providers, not the stack, so they are left out (LAN target).
+    """
+    lon, lat, z = INITIAL_VIEW
+    view = viewport_tiles(lon, lat, z, *MAP_SIZE)
+    layers = [layer for layer, minzoom in LAYER_MINZOOM.items() if z >= minzoom]
+
+    def work(client: Client, _: int) -> list[float]:
+        started = time.perf_counter()
+        index = client.get("/").decode()
+        with ThreadPoolExecutor(BROWSER_CONNECTIONS) as pool:
+            # As a browser does: the page's scripts and styles, then the app asks for the
+            # session, then the map asks for the tiles of its view.
+            list(pool.map(client.get, _assets(index)))
+            client.get("/api/auth/me")
+            list(pool.map(client.get, [tile_path(layer, *xyz) for xyz in view for layer in layers]))
+        return [time.perf_counter() - started]
+
+    return _each_client(run, work)

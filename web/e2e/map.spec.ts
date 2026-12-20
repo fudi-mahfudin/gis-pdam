@@ -11,13 +11,14 @@ test.beforeEach(async ({ page }) => {
   await stubBasemaps(page);
 });
 
-test("a Viewer sees the two fixture Zones over OSM", async ({ page }) => {
+test("a Viewer sees the Zones over OSM", async ({ page }) => {
   const zoneCodes = collectZoneCodes(page);
 
   await signIn(page, "viewer");
 
   await expect(page.getByTestId("current-user")).toHaveText("viewer · Viewer");
-  await expect.poll(() => [...zoneCodes].sort()).toEqual(["ZN-01", "ZN-02"]);
+  // ZN-01 and ZN-02 are in both the fixture Zones and the Karawaci dataset.
+  await expect.poll(() => [...zoneCodes]).toEqual(expect.arrayContaining(["ZN-01", "ZN-02"]));
   await expect.poll(() => zoneColouredShare(page)).toBeGreaterThan(0.05);
   await expectAttribution(page, /OpenStreetMap/, /Esri/);
 });

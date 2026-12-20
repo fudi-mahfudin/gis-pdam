@@ -65,3 +65,24 @@ body,
   display: grid;
   gap: 4px;
 }
+
+.legend-swatches {
+  list-style: none;
+  margin: 0 0 4px 24px;
+  padding: 0;
+  font-size: 0.85em;
+}
+
+.legend-swatches li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 8px;
+}
+
+.swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+}

@@ -45,3 +45,19 @@ def fixture_network(db: psycopg.Connection, fixture_zones: None, fixture_network
     """A Source, a Reservoir, a loop with a Valve, two tees, a dead end and a Customer
     (db/fixtures/network.sql)."""
     db.execute(fixture_network_sql.encode())
+
+
+@pytest.fixture(scope="session")
+def karawaci(database_url: str) -> Iterator[psycopg.Connection]:
+    """The Karawaci dataset, loaded by `just test-db-api` into database `karawaci` of the test
+    stack when a Karawaci GeoPackage is present; the tests using it skip otherwise. Read-only."""
+    url = os.environ.get("TEST_KARAWACI_DATABASE_URL", database_url.rsplit("/", 1)[0] + "/karawaci")
+    try:
+        conn = psycopg.connect(url, autocommit=True)
+    except psycopg.OperationalError:
+        pytest.skip("no Karawaci database: run `just fetch-data` (or set PDAM_KARAWACI_GPKG)")
+    with conn:
+        row = conn.execute("SELECT count(*) FROM network.pipes").fetchone()
+        if row is None or row[0] == 0:
+            pytest.skip("the Karawaci database is empty")
+        yield conn

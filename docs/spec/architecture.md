@@ -31,11 +31,11 @@ api/         Django project: apps accounts, endpoints, tiles; Ninja routers; pyt
 web/         React + TS + Vite SPA; generated OpenAPI client; Vitest + Playwright
 styles/      MapLibre style JSON (Maputnik-compatible): basemap sources, layer styles, attribution
 generator/   seeded Python generator for synthetic data (Karawaci, --area kota-tangerang)
-deploy/      compose files, Caddyfile, db image Dockerfile, backup service, .env.example, ops doc
+deploy/      compose files, Caddyfile, db image Dockerfile, backup service, perf harness (deploy/perf), .env.example, ops doc
 docs/adr/    ADRs
 docs/spec/   this spec
 GLOSSARY.md  domain language
-justfile     up, down, test, lint, gen-client, dev-seed, gen-data, fetch-data, load-data, backup, restore, upgrade, db-user
+justfile     up, down, test, lint, perf, gen-client, dev-seed, gen-data, fetch-data, load-data, backup, restore, upgrade, db-user
 ```
 
 ## Tooling and versions
@@ -91,6 +91,8 @@ Django Ninja produces a typed OpenAPI document. `web/` uses a client generated f
 - One `STABLE` tile function per layer in `db/` with the Martin-compatible signature `tile_<layer>(z, x, y)`. A Django view serves them, so auth needs no extra work. There is **no tile cache**, so edits appear on the next pan or zoom.
 - Zoom gating: Zones always, Transmission/Primary Pipes from z12, all Pipes and Nodes from z14, Customers and Service Pipes from z15. At most 500 KB gzip per tile.
 - Tile properties: id, version, and every filter field (see [ui.md § Filters](ui.md#filters)) as short codes. Customer name and address are never in tiles.
+  - *(S5b)* The short codes are `network.coded_values.short_code` (unique per domain; e.g. Pipe Class `T`/`D`/`S`, Distribution Order `P`/`S`/`T`/`L`, Asset Status `P`/`I`/`A`). Nominal Diameter and Installation Year are numbers, Golongan Tarif is its code, and the Zone is the derived Zone's id (`network.pipe_zone_id`, `network.point_zone_id`); a NULL value is omitted. The property names per layer are in each tile function's `COMMENT ON FUNCTION`.
+  - *(S5b)* The vector sources in `styles/` keep MapLibre's default `tileSize` (512), at which the map requests tiles at its own zoom, so the gating reads on screen exactly as in US-06.
 - Basemaps (OSM, Esri World Imagery) are fetched by the browser directly from the providers. URLs and attribution live in `styles/`. There is no proxy.
 - The Martin swap (behind Caddy/nginx `auth_request`, cache off) is a post-MVP option, triggered only by the Performance slice.
 
@@ -109,8 +111,9 @@ There is no Martin, Redis or worker in the MVP.
 
 - `db/`: pytest + psycopg against a real PostGIS, with hand-made SQL network fixtures. This is the foundation of the suite. **Every rule code has a test** that proves the rejection.
 - `api/`: permissions per role, error mapping (422/409), change sets, against the same DB with no mocks.
-- `web/`: Vitest for units (snapping module, filter-spec → MapLibre expression). A few Playwright end-to-end tests on the Karawaci dataset.
+- `web/`: Vitest for units (snapping module, filter-spec → MapLibre expression). A few Playwright end-to-end tests on the Karawaci dataset. *(S5b)* The Karawaci tests need the GeoPackage (`just fetch-data`, or `PDAM_KARAWACI_GPKG`) and skip without it: `just test-db-api` loads it into a second database `karawaci` of the test stack for the `[db]` tests, and `just test-e2e` loads it with `just load-data --replace` before Playwright (otherwise Playwright runs on the fixture Zones).
 - `generator/`: pytest for determinism (same seed → same checksum) and for "passes every DB rule" (load into a scratch DB).
+- `[perf]`: `just perf` (S5b, `deploy/perf/`, stdlib Python) starts its own stack from the real images, loads the dataset (`PDAM_KARAWACI_GPKG`, default `generator/out/karawaci.gpkg`), and reports p50/p95 per named scenario for 5 concurrent signed-in clients; it fails on a missed target. *Tile*: every client fetches every tile a browser could ask for over the dataset at z12–z16 (each layer from its source minzoom), uncached. *Initial map load (cold)*: a fresh session fetches the page, its assets, `/api/auth/me` and every app tile of the initial view (1036×720 px at z13, 512 px tiles), six requests at a time; it measures the network and server side only, not the browser's rendering, and leaves out basemap tiles (third-party). The api keeps its DB connections (`CONN_MAX_AGE`): a new backend pays about 0.5 s for PostGIS's load and the tile functions' planning on its first tile.
 - A slice is done when every layer it touches is green in CI.
 
 ## Data flow for datasets
