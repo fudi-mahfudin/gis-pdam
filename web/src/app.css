@@ -9,7 +9,7 @@ body,
 .screen {
   display: grid;
   grid-template-columns: 330px 1fr;
-  grid-template-rows: 48px 1fr;
+  grid-template-rows: 48px minmax(0, 1fr) auto;
   height: 100%;
 }
 
@@ -157,4 +157,120 @@ body,
 .filter-range input {
   width: 5em;
   margin-left: 4px;
+}
+
+.search {
+  position: relative;
+  width: 420px;
+}
+
+.search input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 4px 8px;
+}
+
+.search-dropdown {
+  position: absolute;
+  z-index: 10;
+  top: 100%;
+  left: 0;
+  right: 0;
+  max-height: 60vh;
+  overflow: auto;
+  background: #fff;
+  color: #222;
+  border: 1px solid #ccc;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  padding: 4px 0;
+}
+
+.search-group {
+  padding: 2px 8px;
+  font-size: 0.8em;
+  font-weight: 600;
+  color: #666;
+  text-transform: uppercase;
+}
+
+.search-option {
+  padding: 4px 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.search-option:hover {
+  background: #e6f2f8;
+}
+
+.search-matched {
+  color: #666;
+  font-size: 0.9em;
+}
+
+.dock {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid #bbb;
+  background: #fafafa;
+}
+
+.dock-mid {
+  height: 33vh;
+}
+
+.dock-tall {
+  height: 66vh;
+}
+
+.dock-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-bottom: 1px solid #ddd;
+}
+
+.dock-bar .spacer {
+  flex: 1;
+}
+
+.dock-tab [aria-selected="true"] {
+  font-weight: 600;
+}
+
+.dock-table {
+  flex: 1;
+  overflow: auto;
+}
+
+.dock-table table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.9em;
+}
+
+.dock-table th,
+.dock-table td {
+  text-align: left;
+  padding: 2px 8px;
+  border-bottom: 1px solid #eee;
+  white-space: nowrap;
+}
+
+.dock-table th {
+  position: sticky;
+  top: 0;
+  background: #eee;
+}
+
+.dock-table tbody tr {
+  cursor: pointer;
+}
+
+.dock-table tbody tr:hover {
+  background: #e6f2f8;
 }

@@ -18,6 +18,7 @@ DATASETS = {"karawaci": (106.6009, -6.2117, 106.6342, -6.1540)}
 SCENARIOS: dict[str, tuple[Callable[[scenarios.Run], list[float]], float]] = {
     "tile": (scenarios.tiles, 0.300),
     "initial map load": (scenarios.initial_map_load, 3.0),
+    "search-as-you-type": (scenarios.search_as_you_type, 0.200),
 }
 
 

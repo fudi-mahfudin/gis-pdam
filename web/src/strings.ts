@@ -154,4 +154,29 @@ export const strings = {
     esri: "Esri World Imagery",
     none: "None",
   },
+  search: {
+    label: "Search",
+    placeholder: "Nomor Sambungan, Asset Code, name, address, Zone, or lat, lon",
+    noMatches: "No matches.",
+    failed: "Search failed.",
+    resultsTab: (n: number) => `Search results (${String(n)})`,
+    types: { customers: "Customer", pipes: "Pipe", nodes: "Node", zones: "Zone" },
+    /** The search key a result matched on (network.search().matched). */
+    keys: {
+      nomor_sambungan: "Nomor Sambungan",
+      legacy_code: "Legacy Code",
+      meter_serial: "Meter Serial",
+      name: "Customer name",
+      address: "Customer address",
+      asset_code: "Asset Code",
+      zone_code: "Zone code",
+      zone_name: "Zone name",
+    } as Partial<Record<string, string>>,
+    columns: ["Type", "Code", "Name / type", "Matched on", "Matched text"],
+  },
+  dock: {
+    label: "Results",
+    close: "Close tab",
+    heights: { collapsed: "Collapse", mid: "Mid height", tall: "Tall" },
+  },
 } as const;

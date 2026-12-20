@@ -77,7 +77,7 @@ Django Ninja produces a typed OpenAPI document. `web/` uses a client generated f
 | `GET /api/{layer}/{id}/history` | all | Edit History of a feature. *(S6)* `network.feature_history()`; 404 when the feature has no history |
 | `POST /api/analysis/isolation` | all | `{pipe_id, failed_valve_ids[]}` → `{valves, isolated_pipes, unsupplied_pipes, customers}` |
 | `POST /api/analysis/trace` | all | `{feature, direction: upstream\|downstream}` |
-| `GET /api/search?q=&limit=` | all | `network.search()`; lat/lon paste is handled in the browser |
+| `GET /api/search?q=&limit=` | all | `network.search()`; lat/lon paste is handled in the browser. *(S13)* `limit` 1–500, default 10 (the dropdown); 422 outside that range |
 | `GET /api/filters` | all | *(S14)* `network.filter_options()`: the filter fields and options per layer, for the Filter sections |
 | `GET /api/reports/{name}?…&format=xlsx` | all | Generic endpoint over a whitelisted registry (name → `db/` function + allowed params) |
 | `POST /api/validation` | editor, admin | `network.validation_report()` |

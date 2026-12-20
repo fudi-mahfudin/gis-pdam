@@ -169,6 +169,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search
+         * @description Customers, Pipes, Nodes and Zones matching `q`, best first (`network.search()`).
+         *
+         *     `limit` is 10 for the dropdown by default, at most 500 (the Search results tab).
+         *     Roles: all.
+         */
+        get: operations["search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/zones/{feature_id}": {
         parameters: {
             query?: never;
@@ -454,6 +477,42 @@ export interface components {
          * @enum {string}
          */
         Role: "admin" | "editor" | "viewer";
+        /** SearchFilters */
+        SearchFilters: {
+            /**
+             * Limit
+             * @default 10
+             */
+            limit: number;
+            /** Q */
+            q: string;
+        };
+        /**
+         * SearchResult
+         * @description One match: the feature, the search key it matched on, and its bbox to zoom to.
+         */
+        SearchResult: {
+            /**
+             * Bbox
+             * @description [west, south, east, north] in EPSG:4326
+             */
+            bbox: number[];
+            /** Code */
+            code: string;
+            /** Id */
+            id: number;
+            /** Label */
+            label: string | null;
+            /**
+             * Layer
+             * @enum {string}
+             */
+            layer: "customers" | "pipes" | "nodes" | "zones";
+            /** Matched */
+            matched: string;
+            /** Matched Value */
+            matched_value: string;
+        };
         /**
          * Session
          * @description The signed-in user and their role.
@@ -665,6 +724,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PipeDetail"];
+                };
+            };
+        };
+    };
+    search: {
+        parameters: {
+            query: {
+                q: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchResult"][];
                 };
             };
         };

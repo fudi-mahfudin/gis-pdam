@@ -1,5 +1,6 @@
 """The `just perf` harness: percentiles, the tiles a view needs, and the result table."""
 
+from pdam_perf.scenarios import keystrokes
 from pdam_perf.stats import Result, p95, report
 from pdam_perf.tiles import area_tiles, viewport_tiles
 
@@ -42,3 +43,8 @@ def test_report_marks_a_scenario_over_its_target_as_failed() -> None:
     assert lines[0].split() == ["scenario", "n", "p50", "p95", "target", "result"]
     assert lines[1].split() == ["tile", "3", "100", "200", "300", "ok"]
     assert lines[2].split()[-1] == "MISS"
+
+
+def test_search_as_you_type_sends_each_prefix_from_three_characters() -> None:
+    assert keystrokes("Cimone") == ["Cim", "Cimo", "Cimon", "Cimone"]
+    assert keystrokes("ab") == []

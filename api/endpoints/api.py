@@ -7,6 +7,7 @@ from accounts.auth import Roles, require_role
 from accounts.roles import ALL_ROLES
 from endpoints.features import router as features_router
 from endpoints.filters import router as filters_router
+from endpoints.search import router as search_router
 
 api = NinjaAPI(
     title="PDAM Web GIS API",
@@ -17,4 +18,5 @@ api = NinjaAPI(
 )
 api.add_router("/auth", auth_router)
 api.add_router("/filters", filters_router)
+api.add_router("/search", search_router)
 api.add_router("/", features_router)
