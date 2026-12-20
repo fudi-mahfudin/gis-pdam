@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { offersReload, rejectionOf } from "./rejection";
+import { offersMoveCustomers, offersReload, rejectionOf } from "./rejection";
 
 describe("rejectionOf", () => {
   it("reads the rule code, message and feature ids of a 409/422 body", () => {
@@ -23,5 +23,13 @@ describe("offersReload", () => {
     expect(offersReload("STALE_VERSION")).toBe(true);
     expect(offersReload("FEATURE_NOT_FOUND")).toBe(true);
     expect(offersReload("NODE_DEGREE")).toBe(false);
+  });
+});
+
+describe("offersMoveCustomers", () => {
+  it("offers Show Customers and the move for a Pipe that still has Customers", () => {
+    expect(offersMoveCustomers("PIPE_HAS_CUSTOMERS")).toBe(true);
+    expect(offersMoveCustomers("PIPE_HAS_ACTIVE_CUSTOMERS")).toBe(true);
+    expect(offersMoveCustomers("NO_PIPE_NEARBY")).toBe(false);
   });
 });

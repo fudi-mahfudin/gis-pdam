@@ -6,8 +6,8 @@ interface Xy {
   y: number;
 }
 
-/** A Node the Move and Delete tools can pick, with the version the editor saw. */
-export interface HitNode {
+/** A Node or Customer the Move and Delete tools can pick, with the version the editor saw. */
+export interface HitPoint {
   id: number;
   version: number;
   lngLat: LngLat;
@@ -20,9 +20,17 @@ export interface HitPipe {
   coordinates: LngLat[];
 }
 
-/** What a pointer picked: a Node, an inner vertex of a Pipe (Move), or a Pipe (Delete). */
+/** What the Move and Delete tools pick from. */
+export interface HitCandidates {
+  nodes: readonly HitPoint[];
+  customers: readonly HitPoint[];
+  pipes: readonly HitPipe[];
+}
+
+/** What a pointer picked: a Node, a Customer, an inner vertex of a Pipe (Move), or a Pipe
+ * (Delete). */
 export type Hit =
-  | { kind: "node"; id: number; version: number; lngLat: LngLat }
+  | { kind: "node" | "customer"; id: number; version: number; lngLat: LngLat }
   | { kind: "vertex"; id: number; version: number; index: number; coordinates: LngLat[] }
   | { kind: "pipe"; id: number; version: number };
 
@@ -60,19 +68,22 @@ function nearest<T>(candidates: T[], measure: (c: T) => number, tolerance: numbe
 
 /**
  * What the Move or Delete tool picks at `pixel`: the nearest Node within the tolerance (full
- * ones too: they move and delete like any other), else the nearest inner Pipe vertex (Move) or
- * Pipe line (Delete). A Pipe's endpoints are its Nodes, so Move never drags one on its own.
+ * ones too: they move and delete like any other), else the nearest Customer (it sits on top of
+ * its Pipe), else the nearest inner Pipe vertex (Move) or Pipe line (Delete). A Pipe's endpoints
+ * are its Nodes, so Move never drags one on its own.
  */
 export function hitFeature(
   pixel: Xy,
   view: Projection,
-  nodes: readonly HitNode[],
-  pipes: readonly HitPipe[],
+  { nodes, customers, pipes }: HitCandidates,
   options: HitOptions,
 ): Hit | null {
   const { tolerance } = options;
-  const node = nearest([...nodes], (n) => distance(pixel, view.project(...n.lngLat)), tolerance);
+  const toPoint = (p: HitPoint) => distance(pixel, view.project(...p.lngLat));
+  const node = nearest([...nodes], toPoint, tolerance);
   if (node) return { kind: "node", ...node };
+  const customer = nearest([...customers], toPoint, tolerance);
+  if (customer) return { kind: "customer", ...customer };
   const screen = pipes.map((pipe) => ({
     pipe,
     at: pipe.coordinates.map((c) => view.project(...c)),

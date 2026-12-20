@@ -61,13 +61,19 @@ export async function insertNode(
   return outcome(data, error);
 }
 
-/** The Pipes and Nodes in the lon/lat `bbox` (west, south, east, north), for snapping. */
-export async function loadEditData(bbox: readonly number[]): Promise<EditData | null> {
+/** The Pipes and Nodes in the lon/lat `bbox` (west, south, east, north), for snapping, and the
+ * Customers there `withCustomers` (only where the map draws them), for Move and Delete. */
+export async function loadEditData(
+  bbox: readonly number[],
+  withCustomers: boolean,
+): Promise<EditData | null> {
   const query = { params: { query: { bbox: bbox.join(",") } } };
-  const [pipes, nodes] = await Promise.all([
+  const [pipes, nodes, customers] = await Promise.all([
     api.GET("/api/pipes", query),
     api.GET("/api/nodes", query),
+    withCustomers ? api.GET("/api/customers", query) : null,
   ]);
-  if (!pipes.data || !nodes.data) return null;
-  return new EditData(pipes.data.features, nodes.data.features);
+  const customerFeatures = customers ? customers.data?.features : [];
+  if (!pipes.data || !nodes.data || !customerFeatures) return null;
+  return new EditData(pipes.data.features, nodes.data.features, customerFeatures);
 }

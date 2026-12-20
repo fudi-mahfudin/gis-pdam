@@ -275,6 +275,8 @@ Acceptance lines name the test layer in brackets: `[db]` pytest against PostGIS,
 
 **Perf:** edit round-trip p95 ≤ 500 ms (including move-to-nearest for ≤ 20 Customers). `[perf]`
 
+*(S9)* `just perf` measures it as the scenario "move-to-nearest trip" (a Pipe with 1–20 Customers: move them and abandon it). The `[e2e]` lines (and the demo's Move + Reassign) are in `web/e2e/customers.spec.ts` (Chromium). It adds Customers, so it runs as its own Playwright project after the rest (`chromium-customers`), where the counts other tests read are not changing under them. Decision: the fix moves every Customer on the Pipe, not only the Active and Temporarily Closed ones (ui.md § Rejection banner).
+
 **Demo:** add a Customer, move it next to another Pipe and Reassign, abandon a Pipe with Customers using the fix action.
 
 ## S10 · Valve Isolation

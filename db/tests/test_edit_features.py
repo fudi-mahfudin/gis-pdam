@@ -4,7 +4,7 @@ from typing import Any
 
 import psycopg
 
-from .network import add_node, add_pipe, scalar
+from .network import add_customer, add_node, add_pipe, point, scalar
 
 
 def features(db: psycopg.Connection, layer: str, bbox: tuple[float, ...]) -> list[dict[str, Any]]:
@@ -54,3 +54,14 @@ def test_only_features_in_the_bbox_are_returned(db: psycopg.Connection) -> None:
     assert [f["id"] for f in found] == [near]
     assert found[0]["geometry"]["type"] == "LineString"
     assert found[0]["properties"]["version"] == 1
+
+
+def test_customers_in_the_bbox_carry_their_pipe(db: psycopg.Connection) -> None:
+    a, b = add_node(db, "Junction", 0, 0), add_node(db, "Junction", 100, 0)
+    pipe = add_pipe(db, a, b, (0, 0), (100, 0))
+    inside = add_customer(db, pipe, "KRW-01-000001", geom=point(20, 5))
+    add_customer(db, pipe, "KRW-01-000002", geom=point(90, 5))
+
+    found = features(db, "customers", lon_lat_bbox(db, 0, 0, 40, 10))
+
+    assert [(f["id"], f["properties"]["pipe_id"]) for f in found] == [(inside, pipe)]

@@ -154,6 +154,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Customers
+         * @description The Customers in `bbox` (west,south,east,north) for the Move and Delete tools.
+         *
+         *     Roles: editor, admin.
+         */
+        get: operations["listCustomers"];
+        put?: never;
+        /**
+         * Create Customer
+         * @description Add a Customer at its meter `point`. Returns the change set, or 422 with the rule code
+         *     (e.g. NOMOR_SAMBUNGAN_TAKEN). Roles: editor, admin.
+         */
+        post: operations["createCustomer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/customers/move-to-nearest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move To Nearest
+         * @description Move every Customer on the Pipe to the nearest eligible Pipe (50 m limit), then retry
+         *     the rejected delete or save of that Pipe, in one transaction: either both happen or
+         *     neither. Returns the moved Customers and both change sets, or 422/409 with the rule code
+         *     (NO_PIPE_NEARBY names the Customers too far from any Pipe). Roles: editor, admin.
+         */
+        post: operations["moveCustomersToNearest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/customers/nearest-pipe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Nearest Pipe
+         * @description The eligible Pipe (Distribution or Service, In Service) nearest `lon`, `lat`, or null:
+         *     Add Customer's pre-fill and the Reassign hint. Roles: editor, admin.
+         */
+        get: operations["nearestPipe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/customers/{feature_id}": {
         parameters: {
             query?: never;
@@ -168,10 +239,21 @@ export interface paths {
         get: operations["getCustomer"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Customer
+         * @description Delete a Customer (`version` as seen). Returns the change set, or 422/409 with the rule
+         *     code. Roles: editor, admin.
+         */
+        delete: operations["deleteCustomer"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Update Customer
+         * @description Save a Customer's attributes (`pipe_id`: Reassign) and/or move it to `point` (`version`
+         *     as seen); a moved Customer keeps its Pipe. Returns the change set, or 422/409 with the rule
+         *     code. Roles: editor, admin.
+         */
+        patch: operations["updateCustomer"];
         trace?: never;
     };
     "/api/filters": {
@@ -323,6 +405,28 @@ export interface paths {
          *     Nodes. Returns the change set, or 422/409 with the rule code. Roles: editor, admin.
          */
         patch: operations["updatePipe"];
+        trace?: never;
+    };
+    "/api/pipes/{feature_id}/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pipe Customers
+         * @description Every Customer on the Pipe, whatever its Customer Status: the *Show Customers* tab.
+         *
+         *     Roles: all.
+         */
+        get: operations["listPipeCustomers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/pipes/{pipe_id}/insert-node": {
@@ -590,6 +694,48 @@ export interface components {
             username: string;
         };
         /**
+         * CustomerAttributes
+         * @description A Customer's attributes as the form edits them (schema.md § Customer).
+         */
+        CustomerAttributes: {
+            /** Address */
+            address?: string | null;
+            /** Connection Date */
+            connection_date?: string | null;
+            /** Customer Status */
+            customer_status?: string | null;
+            /** Golongan Tarif */
+            golongan_tarif?: string | null;
+            /** Legacy Code */
+            legacy_code?: string | null;
+            /** Meter Brand */
+            meter_brand?: string | null;
+            /** Meter Installation Year */
+            meter_installation_year?: number | null;
+            /** Meter Serial */
+            meter_serial?: string | null;
+            /** Meter Size */
+            meter_size?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Nomor Sambungan */
+            nomor_sambungan?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Pipe Id */
+            pipe_id?: number | null;
+        };
+        /** CustomerCollection */
+        CustomerCollection: {
+            /** Features */
+            features: components["schemas"]["CustomerFeature"][];
+            /**
+             * Type
+             * @constant
+             */
+            type: "FeatureCollection";
+        };
+        /**
          * CustomerDetail
          * @description A Customer, name and address included (never in tiles). Derived: zone.
          */
@@ -642,6 +788,21 @@ export interface components {
              * @constant
              */
             type: "Feature";
+        };
+        /**
+         * CustomerPatch
+         * @description Save a Customer: `version` as the client saw it, the changed attributes (`pipe_id` is
+         *     Reassign) and/or the `point` ([lon, lat]) it moves to; a moved Customer keeps its Pipe.
+         */
+        CustomerPatch: {
+            attributes?: components["schemas"]["CustomerAttributes"] | null;
+            /** Point */
+            point?: [
+                number,
+                number
+            ] | null;
+            /** Version */
+            version: number;
         };
         /** CustomerProperties */
         CustomerProperties: {
@@ -838,6 +999,86 @@ export interface components {
              * @constant
              */
             type: "LineString";
+        };
+        /** LonLat */
+        LonLat: {
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+        };
+        /**
+         * MoveToNearest
+         * @description Move every Customer on Pipe `pipe_id` to the nearest eligible Pipe, then `retry` the
+         *     rejected operation on that Pipe, all in one transaction.
+         */
+        MoveToNearest: {
+            /** Pipe Id */
+            pipe_id: number;
+            /** Retry */
+            retry: components["schemas"]["RetryDelete"] | components["schemas"]["RetryUpdate"];
+        };
+        /**
+         * MovedAndRetried
+         * @description The moved Customers (the *Moved Customers* tab), and the change sets of the move and of
+         *     the retried operation, to apply in that order.
+         */
+        MovedAndRetried: {
+            move: components["schemas"]["ChangeSet"];
+            /** Moved */
+            moved: components["schemas"]["MovedCustomer"][];
+            retry: components["schemas"]["ChangeSet"];
+        };
+        /**
+         * MovedCustomer
+         * @description A Customer the fix moved: `pipe` is its new Pipe, `from_pipe` the one it left.
+         */
+        MovedCustomer: {
+            /** Address */
+            address: string | null;
+            /** Customer Status */
+            customer_status: string;
+            /** Distance M */
+            distance_m: number;
+            from_pipe: components["schemas"]["AnalysisPipeRef"];
+            /** Golongan Tarif */
+            golongan_tarif: string | null;
+            /** Id */
+            id: number;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Name */
+            name: string | null;
+            /** Nomor Sambungan */
+            nomor_sambungan: string;
+            pipe: components["schemas"]["AnalysisPipeRef"];
+        };
+        /**
+         * NearestPipe
+         * @description The eligible Pipe (Distribution or Service, In Service) nearest a point.
+         */
+        NearestPipe: {
+            /** Asset Code */
+            asset_code: string;
+            /** Distance M */
+            distance_m: number;
+            /** Pipe Id */
+            pipe_id: number;
+        };
+        /**
+         * NewCustomer
+         * @description Add Customer: its attributes (Nomor Sambungan, Customer Status and Pipe required) and the
+         *     `point` ([lon, lat]) of its meter.
+         */
+        NewCustomer: {
+            attributes: components["schemas"]["CustomerAttributes"];
+            /** Point */
+            point: [
+                number,
+                number
+            ];
         };
         /**
          * NewHydrant
@@ -1263,6 +1504,33 @@ export interface components {
             zone_id?: number | null;
         };
         /**
+         * RetryDelete
+         * @description Retry deleting the Pipe (after PIPE_HAS_CUSTOMERS).
+         */
+        RetryDelete: {
+            /**
+             * Operation
+             * @constant
+             */
+            operation: "deletePipe";
+            /** Version */
+            version: number;
+        };
+        /**
+         * RetryUpdate
+         * @description Retry saving the Pipe's attributes (after PIPE_HAS_ACTIVE_CUSTOMERS).
+         */
+        RetryUpdate: {
+            attributes: components["schemas"]["PipeChanges"];
+            /**
+             * Operation
+             * @constant
+             */
+            operation: "updatePipe";
+            /** Version */
+            version: number;
+        };
+        /**
          * Role
          * @description A role is the name of the Django group that grants it. Ordered from most to least.
          * @enum {string}
@@ -1571,6 +1839,135 @@ export interface operations {
             };
         };
     };
+    listCustomers: {
+        parameters: {
+            query: {
+                bbox: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerCollection"];
+                };
+            };
+        };
+    };
+    createCustomer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewCustomer"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeSet"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rejection"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rejection"];
+                };
+            };
+        };
+    };
+    moveCustomersToNearest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveToNearest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovedAndRetried"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rejection"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rejection"];
+                };
+            };
+        };
+    };
+    nearestPipe: {
+        parameters: {
+            query: {
+                lon: number;
+                lat: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NearestPipe"] | null;
+                };
+            };
+        };
+    };
     getCustomer: {
         parameters: {
             query?: never;
@@ -1589,6 +1986,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CustomerDetail"];
+                };
+            };
+        };
+    };
+    deleteCustomer: {
+        parameters: {
+            query: {
+                version: number;
+            };
+            header?: never;
+            path: {
+                feature_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeSet"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rejection"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rejection"];
+                };
+            };
+        };
+    };
+    updateCustomer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                feature_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerPatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeSet"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rejection"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rejection"];
                 };
             };
         };
@@ -1957,6 +2440,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Rejection"];
+                };
+            };
+        };
+    };
+    listPipeCustomers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                feature_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalysisCustomer"][];
                 };
             };
         };

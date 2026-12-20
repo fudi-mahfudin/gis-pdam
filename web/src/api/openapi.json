@@ -336,6 +336,179 @@
         "title": "Credentials",
         "type": "object"
       },
+      "CustomerAttributes": {
+        "description": "A Customer's attributes as the form edits them (schema.md § Customer).",
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "connection_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connection Date"
+          },
+          "customer_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Status"
+          },
+          "golongan_tarif": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Golongan Tarif"
+          },
+          "legacy_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Legacy Code"
+          },
+          "meter_brand": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meter Brand"
+          },
+          "meter_installation_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meter Installation Year"
+          },
+          "meter_serial": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meter Serial"
+          },
+          "meter_size": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meter Size"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "nomor_sambungan": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nomor Sambungan"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "pipe_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pipe Id"
+          }
+        },
+        "title": "CustomerAttributes",
+        "type": "object"
+      },
+      "CustomerCollection": {
+        "properties": {
+          "features": {
+            "items": {
+              "$ref": "#/components/schemas/CustomerFeature"
+            },
+            "title": "Features",
+            "type": "array"
+          },
+          "type": {
+            "const": "FeatureCollection",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "features"
+        ],
+        "title": "CustomerCollection",
+        "type": "object"
+      },
       "CustomerDetail": {
         "description": "A Customer, name and address included (never in tiles). Derived: zone.",
         "properties": {
@@ -533,6 +706,51 @@
           "properties"
         ],
         "title": "CustomerFeature",
+        "type": "object"
+      },
+      "CustomerPatch": {
+        "description": "Save a Customer: `version` as the client saw it, the changed attributes (`pipe_id` is\nReassign) and/or the `point` ([lon, lat]) it moves to; a moved Customer keeps its Pipe.",
+        "properties": {
+          "attributes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CustomerAttributes"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "point": {
+            "anyOf": [
+              {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Point"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "CustomerPatch",
         "type": "object"
       },
       "CustomerProperties": {
@@ -1001,6 +1219,210 @@
           "coordinates"
         ],
         "title": "LineString",
+        "type": "object"
+      },
+      "LonLat": {
+        "properties": {
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          }
+        },
+        "required": [
+          "lon",
+          "lat"
+        ],
+        "title": "LonLat",
+        "type": "object"
+      },
+      "MoveToNearest": {
+        "description": "Move every Customer on Pipe `pipe_id` to the nearest eligible Pipe, then `retry` the\nrejected operation on that Pipe, all in one transaction.",
+        "properties": {
+          "pipe_id": {
+            "title": "Pipe Id",
+            "type": "integer"
+          },
+          "retry": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RetryDelete"
+              },
+              {
+                "$ref": "#/components/schemas/RetryUpdate"
+              }
+            ],
+            "title": "Retry"
+          }
+        },
+        "required": [
+          "pipe_id",
+          "retry"
+        ],
+        "title": "MoveToNearest",
+        "type": "object"
+      },
+      "MovedAndRetried": {
+        "description": "The moved Customers (the *Moved Customers* tab), and the change sets of the move and of\nthe retried operation, to apply in that order.",
+        "properties": {
+          "move": {
+            "$ref": "#/components/schemas/ChangeSet"
+          },
+          "moved": {
+            "items": {
+              "$ref": "#/components/schemas/MovedCustomer"
+            },
+            "title": "Moved",
+            "type": "array"
+          },
+          "retry": {
+            "$ref": "#/components/schemas/ChangeSet"
+          }
+        },
+        "required": [
+          "moved",
+          "move",
+          "retry"
+        ],
+        "title": "MovedAndRetried",
+        "type": "object"
+      },
+      "MovedCustomer": {
+        "description": "A Customer the fix moved: `pipe` is its new Pipe, `from_pipe` the one it left.",
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "customer_status": {
+            "title": "Customer Status",
+            "type": "string"
+          },
+          "distance_m": {
+            "title": "Distance M",
+            "type": "number"
+          },
+          "from_pipe": {
+            "$ref": "#/components/schemas/AnalysisPipeRef"
+          },
+          "golongan_tarif": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Golongan Tarif"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "nomor_sambungan": {
+            "title": "Nomor Sambungan",
+            "type": "string"
+          },
+          "pipe": {
+            "$ref": "#/components/schemas/AnalysisPipeRef"
+          }
+        },
+        "required": [
+          "id",
+          "nomor_sambungan",
+          "name",
+          "address",
+          "golongan_tarif",
+          "customer_status",
+          "pipe",
+          "lon",
+          "lat",
+          "from_pipe",
+          "distance_m"
+        ],
+        "title": "MovedCustomer",
+        "type": "object"
+      },
+      "NearestPipe": {
+        "description": "The eligible Pipe (Distribution or Service, In Service) nearest a point.",
+        "properties": {
+          "asset_code": {
+            "title": "Asset Code",
+            "type": "string"
+          },
+          "distance_m": {
+            "title": "Distance M",
+            "type": "number"
+          },
+          "pipe_id": {
+            "title": "Pipe Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pipe_id",
+          "asset_code",
+          "distance_m"
+        ],
+        "title": "NearestPipe",
+        "type": "object"
+      },
+      "NewCustomer": {
+        "description": "Add Customer: its attributes (Nomor Sambungan, Customer Status and Pipe required) and the\n`point` ([lon, lat]) of its meter.",
+        "properties": {
+          "attributes": {
+            "$ref": "#/components/schemas/CustomerAttributes"
+          },
+          "point": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Point",
+            "type": "array"
+          }
+        },
+        "required": [
+          "attributes",
+          "point"
+        ],
+        "title": "NewCustomer",
         "type": "object"
       },
       "NewHydrant": {
@@ -2374,6 +2796,50 @@
         "title": "ReportParams",
         "type": "object"
       },
+      "RetryDelete": {
+        "description": "Retry deleting the Pipe (after PIPE_HAS_CUSTOMERS).",
+        "properties": {
+          "operation": {
+            "const": "deletePipe",
+            "title": "Operation",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "operation",
+          "version"
+        ],
+        "title": "RetryDelete",
+        "type": "object"
+      },
+      "RetryUpdate": {
+        "description": "Retry saving the Pipe's attributes (after PIPE_HAS_ACTIVE_CUSTOMERS).",
+        "properties": {
+          "attributes": {
+            "$ref": "#/components/schemas/PipeChanges"
+          },
+          "operation": {
+            "const": "updatePipe",
+            "title": "Operation",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "operation",
+          "version",
+          "attributes"
+        ],
+        "title": "RetryUpdate",
+        "type": "object"
+      },
       "Role": {
         "description": "A role is the name of the Django group that grants it. Ordered from most to least.",
         "enum": [
@@ -2904,7 +3370,278 @@
         ]
       }
     },
+    "/api/customers": {
+      "get": {
+        "description": "The Customers in `bbox` (west,south,east,north) for the Move and Delete tools.\n\nRoles: editor, admin.",
+        "operationId": "listCustomers",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "bbox",
+            "required": true,
+            "schema": {
+              "title": "Bbox",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerCollection"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "Roles": []
+          }
+        ],
+        "summary": "List Customers",
+        "tags": [
+          "editing"
+        ]
+      },
+      "post": {
+        "description": "Add a Customer at its meter `point`. Returns the change set, or 422 with the rule code\n(e.g. NOMOR_SAMBUNGAN_TAKEN). Roles: editor, admin.",
+        "operationId": "createCustomer",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewCustomer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeSet"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rejection"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rejection"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "Roles": []
+          }
+        ],
+        "summary": "Create Customer",
+        "tags": [
+          "editing"
+        ]
+      }
+    },
+    "/api/customers/move-to-nearest": {
+      "post": {
+        "description": "Move every Customer on the Pipe to the nearest eligible Pipe (50 m limit), then retry\nthe rejected delete or save of that Pipe, in one transaction: either both happen or\nneither. Returns the moved Customers and both change sets, or 422/409 with the rule code\n(NO_PIPE_NEARBY names the Customers too far from any Pipe). Roles: editor, admin.",
+        "operationId": "moveCustomersToNearest",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveToNearest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MovedAndRetried"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rejection"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rejection"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "Roles": []
+          }
+        ],
+        "summary": "Move To Nearest",
+        "tags": [
+          "editing"
+        ]
+      }
+    },
+    "/api/customers/nearest-pipe": {
+      "get": {
+        "description": "The eligible Pipe (Distribution or Service, In Service) nearest `lon`, `lat`, or null:\nAdd Customer's pre-fill and the Reassign hint. Roles: editor, admin.",
+        "operationId": "nearestPipe",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "lon",
+            "required": true,
+            "schema": {
+              "title": "Lon",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lat",
+            "required": true,
+            "schema": {
+              "title": "Lat",
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/NearestPipe"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "Roles": []
+          }
+        ],
+        "summary": "Nearest Pipe",
+        "tags": [
+          "editing"
+        ]
+      }
+    },
     "/api/customers/{feature_id}": {
+      "delete": {
+        "description": "Delete a Customer (`version` as seen). Returns the change set, or 422/409 with the rule\ncode. Roles: editor, admin.",
+        "operationId": "deleteCustomer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "feature_id",
+            "required": true,
+            "schema": {
+              "title": "Feature Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeSet"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rejection"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rejection"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "Roles": []
+          }
+        ],
+        "summary": "Delete Customer",
+        "tags": [
+          "editing"
+        ]
+      },
       "get": {
         "description": "One Customer with name, address, Golongan Tarif, Pipe and Zone. Roles: all.",
         "operationId": "getCustomer",
@@ -2939,6 +3676,72 @@
         "summary": "Get Customer",
         "tags": [
           "features"
+        ]
+      },
+      "patch": {
+        "description": "Save a Customer's attributes (`pipe_id`: Reassign) and/or move it to `point` (`version`\nas seen); a moved Customer keeps its Pipe. Returns the change set, or 422/409 with the rule\ncode. Roles: editor, admin.",
+        "operationId": "updateCustomer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "feature_id",
+            "required": true,
+            "schema": {
+              "title": "Feature Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeSet"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rejection"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rejection"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "Roles": []
+          }
+        ],
+        "summary": "Update Customer",
+        "tags": [
+          "editing"
         ]
       }
     },
@@ -3512,6 +4315,48 @@
         "summary": "Update Pipe",
         "tags": [
           "editing"
+        ]
+      }
+    },
+    "/api/pipes/{feature_id}/customers": {
+      "get": {
+        "description": "Every Customer on the Pipe, whatever its Customer Status: the *Show Customers* tab.\n\nRoles: all.",
+        "operationId": "listPipeCustomers",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "feature_id",
+            "required": true,
+            "schema": {
+              "title": "Feature Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AnalysisCustomer"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "Roles": []
+          }
+        ],
+        "summary": "Pipe Customers",
+        "tags": [
+          "features"
         ]
       }
     },

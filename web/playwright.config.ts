@@ -15,6 +15,9 @@ const firefox = {
   },
 };
 
+const chrome = { ...devices["Desktop Chrome"], viewport: { width: 1366, height: 768 } };
+const CUSTOMER_WRITES = /customers\.spec\.ts/;
+
 export default defineConfig({
   testDir: "e2e",
   forbidOnly: !!process.env.CI,
@@ -29,7 +32,16 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      use: { ...devices["Desktop Chrome"], viewport: { width: 1366, height: 768 } },
+      testIgnore: CUSTOMER_WRITES,
+      use: chrome,
+    },
+    // Adding and moving Customers changes the counts other tests read (reports, filters), so
+    // these run once the rest is done.
+    {
+      name: "chromium-customers",
+      testMatch: CUSTOMER_WRITES,
+      dependencies: ["chromium"],
+      use: chrome,
     },
     ...(process.env.E2E_FIREFOX ? [firefox] : []),
   ],

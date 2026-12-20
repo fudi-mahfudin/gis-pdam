@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { strings } from "../strings";
 import { offersReload, type Rejection } from "./rejection";
 
@@ -5,6 +6,8 @@ interface Props {
   rejection: Rejection | null;
   onDismiss: () => void;
   onReload: () => void;
+  /** The rule's fix actions (e.g. Show Customers), if it has any. */
+  children?: ReactNode;
 }
 
 /**
@@ -12,7 +15,7 @@ interface Props {
  * the plain message, until dismissed. After another editor's change it offers Reload feature,
  * and a rejected save's input stays visible in it so it can be copied.
  */
-export function RejectionBanner({ rejection, onDismiss, onReload }: Props) {
+export function RejectionBanner({ rejection, onDismiss, onReload, children }: Props) {
   if (!rejection) return null;
   return (
     <div className="banner" role="alert" data-testid="rejection-banner">
@@ -27,6 +30,7 @@ export function RejectionBanner({ rejection, onDismiss, onReload }: Props) {
           {strings.edit.reload}
         </button>
       )}
+      {children}
       <button type="button" onClick={onDismiss}>
         {strings.edit.dismiss}
       </button>

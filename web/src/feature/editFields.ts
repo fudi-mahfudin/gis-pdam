@@ -1,4 +1,4 @@
-import type { NodeChanges, PipeChanges } from "../api/client";
+import type { CustomerChanges, NodeChanges, PipeChanges } from "../api/client";
 import type { FeatureDetail } from "./form";
 
 /** How a field is typed in: a coded-value list, a number, free text, or yes/no. */
@@ -15,7 +15,7 @@ export interface EditField {
 export type Draft = Record<string, string>;
 
 /** The attributes a save sends: only the changed ones, an emptied one as null. */
-export type Changes = PipeChanges & NodeChanges;
+export type Changes = PipeChanges & NodeChanges & CustomerChanges;
 
 type Value = string | number | boolean | null;
 
@@ -30,6 +30,22 @@ const PIPE: EditField[] = [
   coded("nominal_diameter_mm"),
   coded("asset_status"),
   integer("installation_year"),
+  text("legacy_code"),
+  text("notes"),
+];
+
+/** A Customer's attributes; its Pipe changes by Reassign (ui.md § Move), not in the form. */
+const CUSTOMER: EditField[] = [
+  text("nomor_sambungan"),
+  text("name"),
+  text("address"),
+  text("golongan_tarif"),
+  coded("customer_status"),
+  text("connection_date"),
+  text("meter_serial"),
+  coded("meter_size"),
+  text("meter_brand"),
+  integer("meter_installation_year"),
   text("legacy_code"),
   text("notes"),
 ];
@@ -52,9 +68,10 @@ const NODE_TYPE: Record<string, EditField[] | undefined> = {
   Source: [text("name"), { key: "capacity_lps", kind: "number" }],
 };
 
-/** The editable attributes of a selected Pipe or Node; none for Customers and Zones. */
+/** The editable attributes of a selected Pipe, Node or Customer; none for Zones. */
 export function editFields(detail: FeatureDetail): EditField[] {
   if (detail.layer === "pipes") return PIPE;
+  if (detail.layer === "customers") return CUSTOMER;
   if (detail.layer !== "nodes") return [];
   return [
     coded("asset_status"),
@@ -65,9 +82,10 @@ export function editFields(detail: FeatureDetail): EditField[] {
   ];
 }
 
-/** The form's starting input: the feature's saved values as text. */
+/** The form's starting input: the feature's saved values as text (a Golongan Tarif by code). */
 export function draftOf(detail: FeatureDetail, fields: readonly EditField[]): Draft {
-  const saved = detail.feature as unknown as Record<string, Value | undefined>;
+  const saved = { ...detail.feature } as unknown as Record<string, Value | undefined>;
+  if (detail.layer === "customers") saved.golongan_tarif = detail.feature.golongan_tarif?.code;
   return Object.fromEntries(fields.map(({ key }) => [key, String(saved[key] ?? "")]));
 }
 

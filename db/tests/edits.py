@@ -139,3 +139,44 @@ def this_operation(db: psycopg.Connection) -> list[tuple[str]]:
         "SELECT operation FROM network.audit_tx WHERE txid = pg_current_xact_id()::text::bigint"
     ).fetchall()
     return rows
+
+
+def move_customers_to_nearest(db: psycopg.Connection, pipe: int) -> dict[str, Any]:
+    """`network.move_customers_to_nearest`: `{moved, change_set}` of moving every Customer on
+    `pipe` to the nearest eligible Pipe other than it (the fix for rules 6 and 7)."""
+    result: dict[str, Any] = scalar(db, "SELECT network.move_customers_to_nearest(%s)", (pipe,))
+    return result
+
+
+def create_customer(
+    db: psycopg.Connection, attrs: dict[str, Any], x: float, y: float
+) -> dict[str, Any]:
+    """`network.create_customer`: the change set of adding a Customer at (x, y)."""
+    result: dict[str, Any] = scalar(
+        db, "SELECT network.create_customer(%s, %s::geometry)", (Jsonb(attrs), point(x, y))
+    )
+    return result
+
+
+def update_customer(
+    db: psycopg.Connection,
+    customer: int,
+    customer_version: int,
+    attrs: dict[str, Any],
+    at: str | None = None,
+) -> dict[str, Any]:
+    """`network.update_customer`: the change set of saving `attrs` and/or moving it to `at`."""
+    result: dict[str, Any] = scalar(
+        db,
+        "SELECT network.update_customer(%s, %s, %s, %s::geometry)",
+        (customer, customer_version, Jsonb(attrs), at),
+    )
+    return result
+
+
+def delete_customer(db: psycopg.Connection, customer: int, customer_version: int) -> dict[str, Any]:
+    """`network.delete_customer`: the change set of deleting a Customer."""
+    result: dict[str, Any] = scalar(
+        db, "SELECT network.delete_customer(%s, %s)", (customer, customer_version)
+    )
+    return result

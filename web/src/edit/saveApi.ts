@@ -1,6 +1,8 @@
 import { api, type NewHydrant, type NodeChanges, type PipeChanges } from "../api/client";
 import type { Changes } from "../feature/editFields";
 import type { FeatureDetail } from "../feature/form";
+import { updateCustomer } from "./customerApi";
+import type { CustomerFix } from "./rejection";
 import { outcome, type WriteResult } from "./editApi";
 
 type LngLat = [number, number];
@@ -44,13 +46,19 @@ export async function updateNode(
   return outcome(data, error);
 }
 
-/** Intent: delete this Pipe or Node; `db/` merges, replaces or rejects (rules 5, 6, 10). */
-export async function deleteFeature(layer: "pipes" | "nodes", seen: Seen): Promise<WriteResult> {
+/** A layer the Delete tool deletes from. */
+export type DeleteLayer = "pipes" | "nodes" | "customers";
+
+/** Intent: delete this Pipe, Node or Customer; `db/` merges, replaces or rejects (rules 5, 6,
+ * 10). */
+export async function deleteFeature(layer: DeleteLayer, seen: Seen): Promise<WriteResult> {
   const params = { params: { path: { feature_id: seen.id }, query: { version: seen.version } } };
   const { data, error } =
     layer === "pipes"
       ? await api.DELETE("/api/pipes/{feature_id}", params)
-      : await api.DELETE("/api/nodes/{feature_id}", params);
+      : layer === "nodes"
+        ? await api.DELETE("/api/nodes/{feature_id}", params)
+        : await api.DELETE("/api/customers/{feature_id}", params);
   return outcome(data, error);
 }
 
@@ -63,10 +71,17 @@ export async function placeHydrant(junction: Seen, node: NewHydrant): Promise<Wr
   return outcome(data, error);
 }
 
-/** Intent: save the form's changed attributes of the selected Pipe or Node. */
+/** Intent: save the form's changed attributes of the selected Pipe, Node or Customer. */
 export function saveFeature(detail: FeatureDetail, changes: Changes): Promise<WriteResult> {
   const seen = { id: detail.feature.id, version: detail.feature.version };
-  return detail.layer === "pipes"
-    ? updatePipe(seen, { attributes: changes })
-    : updateNode(seen, { attributes: changes });
+  if (detail.layer === "pipes") return updatePipe(seen, { attributes: changes });
+  if (detail.layer === "customers") return updateCustomer(seen, { attributes: changes });
+  return updateNode(seen, { attributes: changes });
+}
+
+/** A Pipe save's retry after its Customers move (PIPE_HAS_ACTIVE_CUSTOMERS); none otherwise. */
+export function saveFix(detail: FeatureDetail, changes: Changes): CustomerFix | undefined {
+  if (detail.layer !== "pipes") return undefined;
+  const { id, version } = detail.feature;
+  return { pipeId: id, retry: { operation: "updatePipe", version, attributes: changes } };
 }

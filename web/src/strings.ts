@@ -1,3 +1,4 @@
+import { customers } from "./strings/customers";
 import { edit } from "./strings/edit";
 import { validation } from "./strings/validation";
 
@@ -16,6 +17,7 @@ export const strings = {
     logout: "Sign out",
   },
   edit,
+  customers,
   roles: {
     admin: "Admin",
     editor: "Editor",

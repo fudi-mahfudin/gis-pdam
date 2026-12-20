@@ -19,7 +19,8 @@ const at = ({ lon, lat }: { lon: number; lat: number }): MapFocus => ({
 
 const text = strings.isolation;
 
-const CUSTOMER_COLUMNS: readonly Column<AnalysisCustomer>[] = [
+/** The Customer columns of a dock table (Affected, Show and Moved Customers). */
+export const CUSTOMER_COLUMNS: readonly Column<AnalysisCustomer>[] = [
   { header: text.columns.nomorSambungan, cell: (c) => c.nomor_sambungan },
   { header: text.columns.name, cell: (c) => c.name ?? "" },
   { header: text.columns.address, cell: (c) => c.address ?? "" },

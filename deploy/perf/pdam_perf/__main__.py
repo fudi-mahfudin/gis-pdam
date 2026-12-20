@@ -26,6 +26,7 @@ SCENARIOS: dict[str, tuple[Callable[[scenarios.Run], list[float]], float]] = {
     # Last: they change the network the other scenarios read.
     "edit round-trip": (scenarios.edit_round_trip, 0.500),
     "save/delete trip": (scenarios.save_and_delete_round_trip, 0.500),
+    "move-to-nearest trip": (scenarios.move_to_nearest_round_trip, 0.500),
 }
 
 

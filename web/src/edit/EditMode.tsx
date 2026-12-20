@@ -4,7 +4,9 @@ import type { Role } from "../api/client";
 import type { Selection } from "../map/selection";
 import type { FormEditing } from "../feature/FeatureSection";
 import { strings } from "../strings";
-import { saveFeature } from "./saveApi";
+import { AddCustomerForm } from "./AddCustomerForm";
+import { createCustomer } from "./customerApi";
+import { saveFeature, saveFix } from "./saveApi";
 import { DEFAULT_SETTINGS, ToolPanel } from "./ToolPanel";
 import { useDiscardGuard } from "./useDiscardGuard";
 import { useEditing, type ToolSettings } from "./useEditing";
@@ -33,7 +35,11 @@ export function useEditMode(
     ? {
         revision: editing.revision,
         onDirty,
-        onSave: (detail, changes, unsaved) => editing.submit(saveFeature(detail, changes), unsaved),
+        onSave: (detail, changes, unsaved) =>
+          editing.submit(saveFeature(detail, changes), {
+            unsaved,
+            fix: saveFix(detail, changes),
+          }),
       }
     : null;
   let notice: string | null = null;
@@ -58,8 +64,19 @@ export function useEditMode(
   };
 }
 
-/** The sidebar's Edit Mode panel (tool hint and settings), shown only while Edit Mode is on. */
+/** The sidebar's Edit Mode panel (tool hint and settings, and Add Customer's form), shown only
+ * while Edit Mode is on. */
 export function EditModePanel({ edit }: { edit: ReturnType<typeof useEditMode> }) {
   if (!edit.on) return null;
-  return <ToolPanel {...edit} onChange={edit.setSettings} />;
+  return (
+    <>
+      <ToolPanel {...edit} onChange={edit.setSettings} />
+      {edit.tool === "add-customer" && (
+        <AddCustomerForm
+          adding={edit.adding}
+          onSave={(attributes, point) => edit.submit(createCustomer(attributes, point))}
+        />
+      )}
+    </>
+  );
 }

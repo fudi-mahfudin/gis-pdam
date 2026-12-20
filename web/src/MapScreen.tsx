@@ -61,6 +61,7 @@ export function MapScreen({ session, onSignedOut }: Props) {
         analysisFocus={analysis.focus}
         onLoad={setMap}
         edit={edit}
+        fixes={{ openTab: dock.open, goTo: results.goTo }}
       />
       {analysis.toast}
       <ResultsDock {...dock} />

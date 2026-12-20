@@ -13,8 +13,10 @@ type LngLat = [number, number];
 
 /** The header tools that draw with terra-draw (ui.md § Edit Mode). */
 export type DrawTool = "draw-pipe" | "place-node";
-/** The header's edit tools; Move and Delete work on the map without terra-draw. */
-export type Tool = DrawTool | "move" | "delete";
+/** The edit tools that work on the map without terra-draw (`PointerTools`). */
+export type PointerTool = "move" | "delete" | "add-customer";
+/** The header's edit tools. */
+export type Tool = DrawTool | PointerTool;
 
 /** A finished drawing: its vertices and what each end snapped to (null: a free end). */
 export interface DrawnPipe {
@@ -39,6 +41,7 @@ const MODE: Record<Tool, string> = {
   "place-node": "point",
   move: "static",
   delete: "static",
+  "add-customer": "static",
 };
 
 /**

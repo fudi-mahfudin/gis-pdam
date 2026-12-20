@@ -3,8 +3,10 @@
 Coordinates are metres in EPSG:32748, offset from a point in Karawaci.
 """
 
+import json
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass, field
 from typing import Any, LiteralString
 
 import psycopg
@@ -69,12 +71,23 @@ def scalar(db: psycopg.Connection, query: LiteralString, params: tuple[Any, ...]
     return row[0]
 
 
+@dataclass
+class Rejected:
+    """The features a rejection names (`network.reject(rule, message, feature_ids)`)."""
+
+    feature_ids: list[int] = field(default_factory=list)
+
+
 @contextmanager
-def raises_rule(code: str) -> Iterator[None]:
-    """Expect the write to be rejected with `code` in DETAIL (docs/spec/schema.md § Rule codes)."""
+def raises_rule(code: str) -> Iterator[Rejected]:
+    """Expect the write to be rejected with `code` in DETAIL (docs/spec/schema.md § Rule codes);
+    the yielded `Rejected` holds the feature ids its HINT names once the block has run."""
+    rejected = Rejected()
     with pytest.raises(psycopg.errors.RaiseException) as caught:
-        yield
+        yield rejected
     assert caught.value.diag.message_detail == code
+    hint = caught.value.diag.message_hint
+    rejected.feature_ids = (json.loads(hint)["feature_ids"] or []) if hint else []
 
 
 def add_customer(db: psycopg.Connection, pipe: int, nomor: str, **attrs: Any) -> int:

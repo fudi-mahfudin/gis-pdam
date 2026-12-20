@@ -1,7 +1,8 @@
 import type { GeoJSONSource, Map as MapLibreMap, MapMouseEvent } from "maplibre-gl";
+import type { PointerTool } from "./drawing";
 import type { EditData } from "./editData";
 import type { Hit } from "./hits";
-import type { Seen } from "./saveApi";
+import type { DeleteLayer, Seen } from "./saveApi";
 import type { Projection } from "./snapping";
 
 type LngLat = [number, number];
@@ -17,9 +18,19 @@ export interface PointerEvents {
   onMoveNode: (node: Seen, point: LngLat) => void;
   /** An inner vertex of a Pipe was dragged: its line now (endpoints unchanged). */
   onMoveVertex: (pipe: Seen, coordinates: LngLat[]) => void;
-  /** A Node or Pipe was clicked with Delete. */
-  onDelete: (layer: "pipes" | "nodes", seen: Seen) => void;
+  /** A Customer was dragged to `point`; it keeps its Pipe. */
+  onMoveCustomer: (customer: Seen, point: LngLat) => void;
+  /** A Node, Customer or Pipe was clicked with Delete. */
+  onDelete: (layer: DeleteLayer, seen: Seen) => void;
+  /** A click with Add Customer at `point`, and the Pipe under it (for Pick on map), if any. */
+  onAddCustomer: (point: LngLat, pipe: { id: number; asset_code: string } | null) => void;
 }
+
+const LAYER: Record<Exclude<Hit["kind"], "vertex">, DeleteLayer> = {
+  node: "nodes",
+  customer: "customers",
+  pipe: "pipes",
+};
 
 function previewOf(hit: Hit, at: LngLat): GeoJSON.Geometry {
   if (hit.kind === "vertex") {
@@ -30,12 +41,13 @@ function previewOf(hit: Hit, at: LngLat): GeoJSON.Geometry {
 }
 
 /**
- * The Move and Delete tools (ui.md § Edit Mode) on `map`, picking from the loaded edit data:
- * Move drags a Node or an inner Pipe vertex (map panning is held off meanwhile), Delete clicks a
- * Node or a Pipe. They report intents; the change set redraws the map.
+ * The Move, Delete and Add Customer tools (ui.md § Edit Mode) on `map`, picking from the loaded
+ * edit data: Move drags a Node, a Customer or an inner Pipe vertex (map panning is held off
+ * meanwhile), Delete clicks a Node, Customer or Pipe, Add Customer clicks at the meter. They
+ * report intents; the change set redraws the map.
  */
 export class PointerTools {
-  private tool: "move" | "delete" | null = null;
+  private tool: PointerTool | null = null;
   private dragging: Hit | null = null;
   private downAt = { x: 0, y: 0 };
 
@@ -62,8 +74,13 @@ export class PointerTools {
     map.on("click", this.onClick);
   }
 
-  setTool(tool: "move" | "delete" | null): void {
+  setTool(tool: PointerTool | null): void {
     this.tool = tool;
+  }
+
+  /** Marks the new Customer's meter (Add Customer) until it is saved; null clears it. */
+  mark(point: LngLat | null): void {
+    this.show(point ? { type: "Point", coordinates: point } : null);
   }
 
   destroy(): void {
@@ -123,6 +140,7 @@ export class PointerTools {
     const at = event.lngLat.toArray();
     const seen = { id: hit.id, version: hit.version };
     if (hit.kind === "node") this.events.onMoveNode(seen, at);
+    else if (hit.kind === "customer") this.events.onMoveCustomer(seen, at);
     else if (hit.kind === "vertex") {
       this.events.onMoveVertex(
         seen,
@@ -132,16 +150,18 @@ export class PointerTools {
   };
 
   private readonly onClick = (event: MapMouseEvent): void => {
+    if (this.tool === "add-customer") {
+      const pipe = this.data().pipeAt(event.point, this.view(), PICK_TOLERANCE);
+      this.events.onAddCustomer(event.lngLat.toArray(), pipe);
+      return;
+    }
     if (this.tool !== "delete") return;
     const hit = this.data().hit(event.point, this.view(), {
       tolerance: PICK_TOLERANCE,
       vertices: false,
     });
-    if (hit) {
-      this.events.onDelete(hit.kind === "node" ? "nodes" : "pipes", {
-        id: hit.id,
-        version: hit.version,
-      });
+    if (hit && hit.kind !== "vertex") {
+      this.events.onDelete(LAYER[hit.kind], { id: hit.id, version: hit.version });
     }
   };
 }

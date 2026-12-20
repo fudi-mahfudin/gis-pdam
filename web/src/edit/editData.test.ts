@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ChangeSet, NodeFeature, PipeFeature } from "../api/client";
+import type { ChangeSet, CustomerFeature, NodeFeature, PipeFeature } from "../api/client";
 import { EditData } from "./editData";
 
 function pipe(id: number, version: number, coordinates: number[][]): PipeFeature {
@@ -20,6 +20,11 @@ function node(id: number, coordinates: number[], full = false): NodeFeature {
     node_type: "Junction",
     full,
   };
+  return { type: "Feature", id, geometry: { type: "Point", coordinates }, properties };
+}
+
+function customer(id: number, version: number, coordinates: number[]): CustomerFeature {
+  const properties = { id, version, pipe_id: 10 };
   return { type: "Feature", id, geometry: { type: "Point", coordinates }, properties };
 }
 
@@ -67,6 +72,7 @@ describe("EditData", () => {
         ]),
       ],
       [node(1, [0, 0])],
+      [],
     );
     const next = data.apply(changeSet);
 
@@ -84,8 +90,35 @@ describe("EditData", () => {
   });
 
   it("leaves full Nodes out of the snapping index", () => {
-    const data = new EditData([], [node(1, [0, 0], true)]);
+    const data = new EditData([], [node(1, [0, 0], true)], []);
 
     expect(data.index().snap({ x: 0, y: 0 }, view, { tolerance: 10, nodes: true })).toBeNull();
+  });
+});
+
+describe("EditData's Customers", () => {
+  it("keeps Customers current: a moved one is picked with its new version, a deleted one not", () => {
+    const data = new EditData([], [], [customer(20, 1, [0.001, 0]), customer(21, 1, [0.002, 0])]);
+    const next = data.apply({
+      created: empty,
+      updated: { ...empty, customers: [customer(20, 2, [0.0015, 0])] },
+      deleted: { ...empty, customers: [21] },
+      feature: { layer: "customers", id: 20 },
+    });
+
+    const pick = (x: number) => next.hit({ x, y: 0 }, view, { tolerance: 10, vertices: true });
+    expect(pick(150)).toMatchObject({ kind: "customer", id: 20, version: 2 });
+    expect(pick(200)).toBeNull();
+  });
+
+  it("finds the Pipe under a click for Pick on map, with its Asset Code", () => {
+    const line = [
+      [0, 0],
+      [0.002, 0],
+    ];
+    const data = new EditData([pipe(10, 3, line)], [node(1, [0, 0])], []);
+
+    expect(data.pipeAt({ x: 100, y: 4 }, view, 10)).toEqual({ id: 10, asset_code: "PIP-10" });
+    expect(data.pipeAt({ x: 100, y: 40 }, view, 10)).toBeNull();
   });
 });

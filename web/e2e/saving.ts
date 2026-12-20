@@ -12,14 +12,14 @@ export interface Spot {
 /** Nothing else within this many metres of a spot (≈40 px at z17): a click there is unambiguous. */
 const CLEAR_M = 25;
 
-function spot(row: string | undefined): Spot {
+export function spot(row: string | undefined): Spot {
   const [id, code, lon, lat] = (row ?? "").split("|");
   if (!id) throw new Error("no feature in the dataset fits this test");
   return { id: Number(id), code: code ?? "", lon: Number(lon), lat: Number(lat) };
 }
 
 /** No Node, Customer or other Pipe near `here` (a geometry expression), but `pipe`. */
-function clearOf(here: string, pipe: string, node = "0"): string {
+export function clearOf(here: string, pipe: string, node = "0"): string {
   return `NOT EXISTS (SELECT FROM network.nodes AS n
             WHERE n.id <> ${node} AND st_dwithin(n.geom, ${here}, ${String(CLEAR_M)}))
       AND NOT EXISTS (SELECT FROM network.customers AS k WHERE st_dwithin(k.geom, ${here}, ${String(CLEAR_M)}))

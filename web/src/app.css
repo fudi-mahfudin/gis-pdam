@@ -207,6 +207,18 @@ body,
   color: #c62828;
 }
 
+.banner .fix-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* The Reassign hint is advice, not a rejection, and sits below a banner that may be shown. */
+.banner.hint-banner {
+  top: 64px;
+  background: #f1f8ff;
+  border-color: #1565c0;
+}
+
 .tool-panel {
   border-bottom: 1px solid #ddd;
   margin-bottom: 8px;

@@ -16,7 +16,12 @@ function reloadSource(map: MapLibreMap, source: string): void {
 export function refreshNetwork(map: MapLibreMap, changeSet: ChangeSet | null): void {
   reloadSource(map, "pipes");
   reloadSource(map, "nodes");
-  if (!changeSet || changeSet.updated.customers.length > 0) reloadSource(map, "customers");
+  const { created, updated, deleted } = changeSet ?? {};
+  const customers =
+    (created?.customers.length ?? 0) +
+    (updated?.customers.length ?? 0) +
+    (deleted?.customers.length ?? 0);
+  if (!changeSet || customers > 0) reloadSource(map, "customers");
 }
 
 /** How long the screen takes to apply a new selection (React render, then setFilter). */

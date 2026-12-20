@@ -31,7 +31,7 @@ interface Props {
   selection: Selection | null;
   /** The actions for the selected feature (Isolate, …), shown under its form. */
   actions?: ReactNode;
-  /** Set in Edit Mode: Pipes and Nodes get the editable form. */
+  /** Set in Edit Mode: Pipes, Nodes and Customers get the editable form. */
   editing?: FormEditing | null;
 }
 
@@ -44,7 +44,7 @@ function Form({
   editing: FormEditing | null;
   title: string;
 }) {
-  if (editing && (detail.layer === "pipes" || detail.layer === "nodes")) {
+  if (editing && detail.layer !== "zones") {
     return (
       <EditForm
         detail={detail}

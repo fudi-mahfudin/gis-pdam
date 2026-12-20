@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { NodeDetail, PipeDetail } from "../api/client";
+import type { CustomerDetail, NodeDetail, PipeDetail } from "../api/client";
 import { changesOf, draftOf, editFields, shownFields } from "./editFields";
 
 const geometry = { type: "Point", coordinates: [106.6, -6.18] };
@@ -53,7 +53,28 @@ const valve: NodeDetail = {
   zone,
 };
 
+const customer: CustomerDetail = {
+  id: 9,
+  version: 2,
+  geometry,
+  nomor_sambungan: "KRW-01-000001",
+  name: "Budi Santoso",
+  address: null,
+  golongan_tarif: { id: 4, code: "R2", name: "Rumah Tangga 2", kelompok: "II" },
+  customer_status: "Active",
+  connection_date: "2019-03-01",
+  meter_serial: null,
+  meter_size: '½"',
+  meter_brand: null,
+  meter_installation_year: 2019,
+  pipe: { id: 7, asset_code: "PIP-000007", pipe_class: "Distribution" },
+  zone,
+  legacy_code: null,
+  notes: null,
+};
+
 const pipeDetail = { layer: "pipes", feature: pipe } as const;
+const customerDetail = { layer: "customers", feature: customer } as const;
 const valveDetail = { layer: "nodes", feature: valve } as const;
 
 describe("editFields", () => {
@@ -80,6 +101,23 @@ describe("editFields", () => {
       "diameter_mm",
       "legacy_code",
       "notes",
+    ]);
+  });
+
+  it("lists a Customer's attributes; its Pipe is changed by Reassign, not in the form", () => {
+    expect(editFields(customerDetail).map((f) => `${f.key}:${f.kind}`)).toEqual([
+      "nomor_sambungan:text",
+      "name:text",
+      "address:text",
+      "golongan_tarif:text",
+      "customer_status:coded",
+      "connection_date:text",
+      "meter_serial:text",
+      "meter_size:coded",
+      "meter_brand:text",
+      "meter_installation_year:integer",
+      "legacy_code:text",
+      "notes:text",
     ]);
   });
 
@@ -121,6 +159,18 @@ describe("changesOf", () => {
     expect(changesOf(fields, initial, { ...initial, pipe_class: "Service" })).toEqual({
       pipe_class: "Service",
       distribution_order: null,
+    });
+  });
+});
+
+describe("a Customer's form", () => {
+  it("starts from its Golongan Tarif code and sends a changed one as a code", () => {
+    const fields = editFields(customerDetail);
+    const initial = draftOf(customerDetail, fields);
+
+    expect(initial.golongan_tarif).toBe("R2");
+    expect(changesOf(fields, initial, { ...initial, golongan_tarif: "R3" })).toEqual({
+      golongan_tarif: "R3",
     });
   });
 });
