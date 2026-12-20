@@ -1,6 +1,7 @@
-# Optional: publish the db port for QGIS/DBeaver on the LAN.
-# Enable it in deploy/.env with COMPOSE_FILE=compose.yaml:compose.db-port.yaml
+# The optional LAN bind for QGIS/DBeaver. The justfile adds this file when deploy/.env sets
+# DB_BIND (the LAN address of this server). Set DB_LAN_CIDR too: pg_hba accepts only that
+# range, with scram-sha-256 (deploy/OPERATIONS.md § DB access).
 services:
   db:
     ports:
-      - "${DB_BIND:-127.0.0.1}:${DB_PORT:-5432}:5432"
+      - "${DB_BIND:?set DB_BIND in deploy/.env}:${DB_PORT:-5432}:5432"

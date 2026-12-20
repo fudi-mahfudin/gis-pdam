@@ -11,12 +11,14 @@ import psycopg
 import pytest
 
 FIXTURES = Path(__file__).parent.parent / "fixtures"
-DEFAULT_URL = "postgresql://pdam:pdam-test@localhost:55432/pdam"
 
 
 @pytest.fixture(scope="session")
 def database_url() -> str:
-    return os.environ.get("TEST_DATABASE_URL", DEFAULT_URL)
+    """The test stack's db; TEST_DB_PORT is the port compose.test.yaml publishes it on."""
+    port = os.environ.get("TEST_DB_PORT", "55432")
+    default = f"postgresql://pdam:pdam-test@localhost:{port}/pdam"
+    return os.environ.get("TEST_DATABASE_URL", default)
 
 
 @pytest.fixture

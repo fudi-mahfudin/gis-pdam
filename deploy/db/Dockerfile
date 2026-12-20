@@ -12,3 +12,8 @@ RUN apt-get update \
 # Extensions are created by the dbmate migrations in db/, not by the base image's init script
 # (which would also install postgis_topology and the tiger geocoder, which we do not use).
 RUN rm /docker-entrypoint-initdb.d/10_postgis.sh
+
+# pg_hba is generated at every start from the container's networks and DB_LAN_CIDR.
+COPY --chmod=755 pdam-entrypoint.sh /usr/local/bin/pdam-entrypoint.sh
+ENTRYPOINT ["pdam-entrypoint.sh"]
+CMD ["postgres"]

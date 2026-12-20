@@ -7,6 +7,7 @@ export const strings = {
     password: "Password",
     submit: "Sign in",
     failed: "Wrong username or password.",
+    locked: "Too many failed sign-ins. Try again in 15 minutes.",
   },
   header: {
     logout: "Sign out",

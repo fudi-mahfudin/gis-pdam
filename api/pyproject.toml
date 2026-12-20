@@ -10,6 +10,7 @@ dependencies = [
     "gunicorn>=23",
     "psycopg[binary]>=3.2",
     "whitenoise>=6.9",
+    "django-axes>=8,<10",
 ]
 
 [dependency-groups]
@@ -19,6 +20,7 @@ dev = [
     "pytest>=8.4",
     "pytest-django>=4.11",
     "ruff>=0.14",
+    "time-machine>=2.16",
 ]
 
 [tool.uv]
