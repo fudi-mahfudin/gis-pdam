@@ -1,0 +1,67 @@
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  font-family: system-ui, sans-serif;
+}
+
+.screen {
+  display: grid;
+  grid-template-columns: 330px 1fr;
+  grid-template-rows: 48px 1fr;
+  height: 100%;
+}
+
+.header {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  background: #0b3d5c;
+  color: #fff;
+}
+
+.header .logo {
+  font-weight: 600;
+}
+
+.header .spacer {
+  flex: 1;
+}
+
+.sidebar {
+  overflow: auto;
+  padding: 8px 12px;
+  border-right: 1px solid #ddd;
+}
+
+.sidebar fieldset label {
+  display: block;
+}
+
+.map {
+  min-height: 0;
+}
+
+.login {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  background: #eef3f6;
+}
+
+.login form {
+  display: grid;
+  gap: 12px;
+  padding: 24px;
+  background: #fff;
+  border-radius: 8px;
+  min-width: 280px;
+}
+
+.login label {
+  display: grid;
+  gap: 4px;
+}

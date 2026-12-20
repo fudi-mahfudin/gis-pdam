@@ -1,0 +1,8 @@
+dist
+node_modules
+playwright-report
+test-results
+pnpm-lock.yaml
+# Generated from the api (just gen-client).
+src/api/openapi.json
+src/api/schema.d.ts

@@ -1,0 +1,6 @@
+# Optional: publish the db port for QGIS/DBeaver on the LAN.
+# Enable it in deploy/.env with COMPOSE_FILE=compose.yaml:compose.db-port.yaml
+services:
+  db:
+    ports:
+      - "${DB_BIND:-127.0.0.1}:${DB_PORT:-5432}:5432"

@@ -1,0 +1,108 @@
+# PDAM Water Network Web GIS. `just --list` shows every recipe.
+
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+# The dev/production stack (deploy/.env).
+compose := "docker compose --project-directory deploy -f deploy/compose.yaml"
+
+# The db/ and api/ test stack: its own project, test-only env, db port published.
+test_project := env("PDAM_TEST_PROJECT", "pdam-test")
+test_compose := "docker compose --project-directory deploy -p " + test_project + " --env-file deploy/tests/test.env -f deploy/compose.yaml -f deploy/compose.test.yaml"
+
+# The end-to-end stack: the real images, the way `just up` runs them, on other ports.
+e2e_project := env("PDAM_E2E_PROJECT", "pdam-e2e")
+e2e_compose := "docker compose --project-directory deploy -p " + e2e_project + " --env-file deploy/tests/test.env -f deploy/compose.yaml"
+e2e_https_port := "18443"
+
+default:
+    @just --list
+
+# Start the stack and wait until every service is healthy (creates deploy/.env on first run).
+up:
+    [ -f deploy/.env ] || cp deploy/.env.example deploy/.env
+    {{compose}} up -d --build --wait
+
+# Stop the stack (data volumes are kept).
+down:
+    {{compose}} down
+
+# Load the fixture Zones and the dev users `admin` and `viewer` (password: PDAM_DEV_PASSWORD).
+dev-seed password=env("PDAM_DEV_PASSWORD", "pdam-dev-password"):
+    #!/usr/bin/env bash
+    set -euo pipefail
+    deploy/tests/seed.sh "{{compose}}" "{{password}}"
+
+# --- lint -------------------------------------------------------------------------------------
+
+# Every linter for every layer; zero violations allowed (CODING_STANDARDS.md § Lint).
+lint: lint-repo lint-db lint-api lint-web lint-styles
+
+lint-repo:
+    python3 scripts/check_file_length.py api db/tests generator scripts
+    python3 scripts/check_orm_writes.py api
+    cd db && uv run --frozen ruff check ../scripts && uv run --frozen ruff format --check ../scripts
+
+lint-db:
+    cd db && uv run --frozen ruff check . && uv run --frozen ruff format --check .
+    cd db && uv run --frozen mypy
+    cd db && uv run --frozen sqlfluff lint migrations fixtures
+
+lint-api:
+    cd api && uv run --frozen ruff check . && uv run --frozen ruff format --check .
+    {{test_compose}} build api
+    {{test_compose}} run --rm --no-deps api mypy
+    {{test_compose}} run --rm --no-deps -T api python manage.py export_openapi_schema --indent 2 --sorted | diff -u web/src/api/openapi.json - || (echo "web/src/api/openapi.json is stale: run 'just gen-client'" && exit 1)
+
+lint-web:
+    cd web && pnpm install --frozen-lockfile --silent
+    cd web && pnpm run typecheck && pnpm run lint && pnpm run format:check
+
+lint-styles:
+    cd web && pnpm exec gl-style-validate ../styles/network.json
+
+# --- test -------------------------------------------------------------------------------------
+
+# Every suite: db/, api/, web/ units, then end-to-end and the ops check on a full stack.
+test:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    just test-db-api
+    just test-web
+    just test-e2e
+
+# db/ and api/ suites against one throwaway PostGIS; the stack is removed afterwards.
+test-db-api:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    trap '{{test_compose}} down -v --remove-orphans' EXIT
+    just _test-stack
+    (cd db && uv run --frozen pytest)
+    {{test_compose}} run --rm --no-deps api pytest
+
+# Start the test db and apply every migration (keep it running for fast reruns of `_pytest-*`).
+_test-stack:
+    {{test_compose}} up -d --build --wait db
+    {{test_compose}} build api
+    {{test_compose}} run --rm --no-deps api sh -c "dbmate --wait up && python manage.py migrate --noinput"
+
+# Web unit tests (Vitest).
+test-web:
+    cd web && pnpm install --frozen-lockfile --silent
+    cd web && pnpm run test
+
+# `[ops]` and `[e2e]`: bring the real stack up like `just up`, check it, run Playwright, remove it.
+test-e2e:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    trap '{{e2e_compose}} down -v --remove-orphans' EXIT
+    {{e2e_compose}} up -d --build --wait
+    deploy/tests/check_stack.sh "{{e2e_compose}}" "https://localhost:{{e2e_https_port}}"
+    deploy/tests/seed.sh "{{e2e_compose}}" "e2e-password-123"
+    (cd web && pnpm install --frozen-lockfile --silent)
+    (cd web && E2E_BASE_URL="https://localhost:{{e2e_https_port}}" E2E_PASSWORD="e2e-password-123" pnpm run e2e)
+
+# Regenerate the OpenAPI document and the typed web/ client from the api.
+gen-client:
+    {{test_compose}} build api
+    {{test_compose}} run --rm --no-deps -T api python manage.py export_openapi_schema --indent 2 --sorted > web/src/api/openapi.json
+    cd web && pnpm run gen-client

@@ -35,13 +35,13 @@ deploy/      compose files, Caddyfile, db image Dockerfile, backup service, .env
 docs/adr/    ADRs
 docs/spec/   this spec
 GLOSSARY.md  domain language
-justfile     up, test, lint, gen-data, fetch-data, load-data, restore, upgrade, db-user
+justfile     up, down, test, lint, gen-client, dev-seed, gen-data, fetch-data, load-data, restore, upgrade, db-user
 ```
 
 ## Tooling and versions
 
 - Python 3.12+ with **uv**, Ruff, mypy. Node LTS with **pnpm**, ESLint, `tsc --strict`.
-- PostgreSQL 17 or 18, PostGIS 3.5+, **pgRouting 4.x**. The exact versions are pinned in the walking-skeleton slice. The `db` image is built `FROM postgis/postgis` with pgRouting from PGDG.
+- PostgreSQL 17 or 18, PostGIS 3.5+, **pgRouting 4.x**. The walking-skeleton slice pinned **PostgreSQL 18.6, PostGIS 3.6.4 and pgRouting 4.0.3** (`deploy/db/Dockerfile`; a `db/` test checks them). The `db` image is built `FROM postgis/postgis` (by digest) with pgRouting from PGDG. postgis/postgis is published for amd64 only, so on arm64 hosts Docker runs the `db` image under emulation.
 - **dbmate** owns the `network` and `staging` schemas (plain SQL migrations). Django migrations cover only Django's own tables. Django maps `network` tables with `managed = False`.
 - **CI:** GitHub Actions on every push runs `just lint` and `just test` for all layers. Playwright end-to-end tests run from the walking-skeleton slice onward, first on the fixture Zones and on the Karawaci dataset (via `just fetch-data`) from the Load slice onward.
 
@@ -121,7 +121,8 @@ There is no Martin, Redis or worker in the MVP.
 
 ## Operations
 
-- `just up`: start the stack. `just upgrade`: backup → pull/build → migrate → restart.
+- `just up`: start the stack (it creates `deploy/.env` from `.env.example` on first run). `just upgrade`: backup → pull/build → migrate → restart.
+- `just dev-seed` (development and demo only): loads the fixture Zones from `db/fixtures/` and creates the users `admin` and `viewer`. `manage.py ensure_user <username> <role>` creates or resets one user with one role (it creates the first Admin on a new install).
 - `just restore <file>`: restore into an empty DB. An automated test runs backup → restore into a scratch DB and checks row counts and `validation_report()`. The ops doc describes a quarterly manual drill.
 - `just db-user add <username> editor|viewer` / `just db-user drop <username>`: a login role in `network_editor`/`network_viewer` with a random password printed once. The username must equal the Django username.
 - `just load-data --replace` and `just upgrade` take a backup first.

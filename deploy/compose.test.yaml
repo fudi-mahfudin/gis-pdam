@@ -1,0 +1,14 @@
+# Override for the db/ and api/ test suites (`just test`): publishes the db port to the host
+# and runs the api's dev image with the working tree mounted, so tests see uncommitted code.
+services:
+  db:
+    ports:
+      - "127.0.0.1:${TEST_DB_PORT:-55432}:5432"
+
+  api:
+    build:
+      target: dev
+    volumes:
+      - ../api:/app/api
+      - ../db:/app/db
+      - ../web/src/api:/app/web/src/api

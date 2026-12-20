@@ -1,0 +1,82 @@
+{
+  "version": 8,
+  "name": "PDAM network",
+  "center": [
+    106.615,
+    -6.1825
+  ],
+  "zoom": 13,
+  "sources": {
+    "osm": {
+      "type": "raster",
+      "tiles": [
+        "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+      ],
+      "tileSize": 256,
+      "maxzoom": 19,
+      "attribution": "&copy; <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors"
+    },
+    "esri": {
+      "type": "raster",
+      "tiles": [
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+      ],
+      "tileSize": 256,
+      "maxzoom": 19,
+      "attribution": "Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community"
+    },
+    "zones": {
+      "type": "vector",
+      "tiles": [
+        "/tiles/zones/{z}/{x}/{y}.pbf"
+      ],
+      "minzoom": 0,
+      "maxzoom": 16
+    }
+  },
+  "layers": [
+    {
+      "id": "background",
+      "type": "background",
+      "paint": {
+        "background-color": "#f5f5f2"
+      }
+    },
+    {
+      "id": "basemap-osm",
+      "type": "raster",
+      "source": "osm",
+      "layout": {
+        "visibility": "visible"
+      }
+    },
+    {
+      "id": "basemap-esri",
+      "type": "raster",
+      "source": "esri",
+      "layout": {
+        "visibility": "none"
+      }
+    },
+    {
+      "id": "zones-fill",
+      "type": "fill",
+      "source": "zones",
+      "source-layer": "zones",
+      "paint": {
+        "fill-color": "#1f78b4",
+        "fill-opacity": 0.2
+      }
+    },
+    {
+      "id": "zones-line",
+      "type": "line",
+      "source": "zones",
+      "source-layer": "zones",
+      "paint": {
+        "line-color": "#1f78b4",
+        "line-width": 2
+      }
+    }
+  ]
+}

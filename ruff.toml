@@ -1,0 +1,27 @@
+# Shared Ruff config for every Python layer (api/, db/ tests, generator/, scripts/).
+# Part of CODING_STANDARDS.md § Lint: loosening it is a standards change.
+target-version = "py313"
+line-length = 100
+src = ["api", "db", "generator"]
+extend-exclude = ["**/migrations/**"]
+
+[lint]
+select = [
+    "E", "W", "F", "I", "B", "UP", "SIM", "RUF", "N", "DJ", "PT", "PTH",
+    "C901",                                  # complexity
+    "PLR0912", "PLR0913", "PLR0915",         # branches, arguments, statements
+    "PGH004",                                # no blanket `# noqa`
+    "T20",                                   # no print (the generator CLI is exempt)
+]
+
+[lint.mccabe]
+max-complexity = 15
+
+[lint.pylint]
+max-statements = 20
+max-branches = 15
+max-args = 6
+
+[lint.per-file-ignores]
+"generator/**" = ["T20"]
+"scripts/**" = ["T20"]
