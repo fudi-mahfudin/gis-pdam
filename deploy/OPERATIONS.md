@@ -181,4 +181,4 @@ just upgrade
 
 ## Personal data (UU PDP 27/2022)
 
-Customer records hold personal data: names, addresses and meter details. **Every role, Viewer included, can export them** (GeoPackage/XLSX). That is why every export is written to `export_log`: who, when, which layers or table, scope, filters and row counts. Only Admins can read it, in `/admin/`. Rows are kept 2 years and then purged automatically. Treat dumps and their off-server copies as personal data too: restrict access to them, and delete copies that are no longer needed.
+Customer records hold personal data: names, addresses and meter details. **Every role, Viewer included, can export them** (GeoPackage/XLSX). That is why every export is written to `export_log`: who, when, which layers or table, scope, filters and row counts. Only Admins can read it, in `/admin/`; the DB logins (`just db-user`, QGIS/DBeaver) cannot. Rows are kept 2 years and then purged automatically. Treat dumps and their off-server copies as personal data too: restrict access to them, and delete copies that are no longer needed.

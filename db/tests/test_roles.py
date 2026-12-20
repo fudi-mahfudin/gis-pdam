@@ -69,3 +69,21 @@ def test_only_the_loader_may_skip_audit(db: psycopg.Connection) -> None:
 
     with pytest.raises(psycopg.errors.InsufficientPrivilege):
         add_node(db, "Junction", 0, 0)
+
+
+@pytest.mark.parametrize("role", ["network_viewer", "network_editor", "network_loader"])
+def test_db_logins_cannot_read_the_export_log(db: psycopg.Connection, role: str) -> None:
+    # prd.md § Retention: export_log is Admin-only (Django admin, through the api's own role).
+    db.execute(f"SET LOCAL ROLE {role}".encode())
+
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        db.execute("SELECT count(*) FROM network.export_log")
+
+
+def test_a_new_network_table_is_not_readable_until_granted(db: psycopg.Connection) -> None:
+    # No default privilege: a future log table is not exposed to the DB logins by accident.
+    db.execute("CREATE TABLE network.some_new_log (id bigint)")
+    db.execute("SET LOCAL ROLE network_viewer")
+
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        db.execute("SELECT count(*) FROM network.some_new_log")

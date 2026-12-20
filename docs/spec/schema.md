@@ -124,8 +124,9 @@ The implementing slice may add codes. It adds each one to this table along with 
 
 ## DB roles
 
-- `network_editor`: read/write on `network` feature tables (through the triggers), read on logs.
+- `network_editor`: read/write on `network` feature tables (through the triggers), read on `audit_log` and `audit_tx`.
 - `network_viewer`: read only.
+- *(code review S1)* Neither reads `export_log`: it is Admin-only, so only the `api` role reads and writes it (Django admin). There is no default privilege on schema `network`: a migration that adds a table grants on it what `network_viewer` and `network_editor` may do.
 - `network_loader`: a member of `network_editor` that may set the audit-skip setting and write `staging`.
 - The audit triggers run as the writer, so `network_editor` has INSERT (never UPDATE or DELETE) on `audit_log` and `audit_tx`.
 - `api` connects with its own role. Personal logins for QGIS/DBeaver are members of `network_editor` or `network_viewer`, created by `just db-user`.
