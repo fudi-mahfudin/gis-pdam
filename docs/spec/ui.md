@@ -36,6 +36,7 @@ Desktop only, minimum 1366×768.
 
 - Clicking a feature selects it and opens the Feature section. Customer name and address are fetched on selection (they are not in tiles).
   - *(S6)* A click hits features within 5 px; a Customer or Node wins over the Pipe under it, and a Pipe over its Zone. Clicking empty map clears the selection. The selection is drawn in cyan over its layer.
+  - *(code review S3)* Among the hits of the winning layer, the one drawn nearest the click wins (a point by its distance, a Pipe by its line, in screen pixels), not the first one rendered: a Hydrant 2.4 m from its Junction is picked when the click is on the Hydrant.
 - The form is built from [schema.md](schema.md): coded-value dropdowns for every enumeration, free text and numbers otherwise. Asset Code and node type are read-only. Distribution Order is shown only when Pipe Class is Distribution.
 - Derived values are read-only and marked *derived*: Pipe length, Start → End Node, Customers on the Pipe, the Customer's Pipe and Zone, and Pipes connected to a Node.
 - **History:** newest first: time, actor, operation, and changed fields as old → new. Geometry changes appear only as "geometry changed". A loaded, never-edited feature shows "Loaded from <file> on <date>". There is no revert. History is visible to every role.

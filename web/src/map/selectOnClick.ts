@@ -19,7 +19,8 @@ export function selectOnClick(map: MapLibreMap, onSelect: (selection: Selection 
       [point.x - CLICK_TOLERANCE, point.y - CLICK_TOLERANCE],
       [point.x + CLICK_TOLERANCE, point.y + CLICK_TOLERANCE],
     ]);
-    onSelect(pickFeature(features.map(({ source, id }) => ({ source, id }))));
+    const view = { point, project: (lngLat: [number, number]) => map.project(lngLat) };
+    onSelect(pickFeature(features, view));
   });
 }
 

@@ -1,7 +1,9 @@
 import type { Projection } from "./snapping";
 
 type LngLat = [number, number];
-interface Xy {
+
+/** A screen point (px). */
+export interface Xy {
   x: number;
   y: number;
 }
@@ -41,7 +43,8 @@ export interface HitOptions {
   vertices: boolean;
 }
 
-const distance = (a: Xy, b: Xy) => Math.hypot(a.x - b.x, a.y - b.y);
+/** The distance between two screen points (px). */
+export const distance = (a: Xy, b: Xy) => Math.hypot(a.x - b.x, a.y - b.y);
 
 function toSegment(p: Xy, a: Xy, b: Xy): number {
   const dx = b.x - a.x;
@@ -50,6 +53,11 @@ function toSegment(p: Xy, a: Xy, b: Xy): number {
   const t =
     length2 === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / length2));
   return distance(p, { x: a.x + t * dx, y: a.y + t * dy });
+}
+
+/** The distance from `p` to the polyline through `at` (px). */
+export function toLine(p: Xy, at: readonly Xy[]): number {
+  return Math.min(...at.slice(1).map((b, i) => toSegment(p, at[i] ?? b, b)));
 }
 
 /** The nearest of `candidates` within `tolerance`, by `measure`. */
@@ -97,8 +105,7 @@ export function hitFeature(
     const { id, version, coordinates } = vertex.pipe;
     return { kind: "vertex", id, version, index: vertex.index, coordinates };
   }
-  const measure = ({ at }: (typeof screen)[number]) =>
-    Math.min(...at.slice(1).map((b, i) => toSegment(pixel, at[i] ?? b, b)));
+  const measure = ({ at }: (typeof screen)[number]) => toLine(pixel, at);
   const line = nearest(screen, measure, tolerance);
   return line ? { kind: "pipe", id: line.pipe.id, version: line.pipe.version } : null;
 }
