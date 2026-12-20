@@ -85,3 +85,7 @@ Same dev machine, after issue 23:
 Before S17 (same machine, this branch's base), p95: tile 55 ms, initial map load 216 ms, search 63 ms, Zone Summary 1,038 ms, Valve Isolation 599 ms, trace 397 ms, Validation Report 1,650 ms, edit round-trips ≤ 45 ms; `load-data` 12 s. The Zone Summary went from 1,038 ms to 231 ms and Valve Isolation from 599 ms to 274 ms. The Validation Report is about 0.2 s slower (1.65 s to 1.85 s, with its SQL unchanged: run-to-run variation), and `load-data` is 3 s slower (the new indexes, then VACUUM ANALYZE).
 
 After S17 (before issue 23), p95: Valve Isolation 274 ms, trace 227 ms, edit round-trip 27 ms, save/delete 17 ms, Validation Report 1.85 s; `load-data` 15 s. The triggers add about 15 to 25 ms to each edit round-trip, which is still a tenth of the 500 ms target.
+
+### Code review fixes (S2: the graph lock first)
+
+Same dev machine, `just perf` after the code-review fixes, p95: tile 60 ms, initial map load 244 ms, search 43 ms, Zone Summary 232 ms, Valve Isolation 165 ms, trace 128 ms, Validation Report 1.73 s, edit round-trip 70 ms, save/delete 39 ms, move-to-nearest 30 ms; `load-data` 15 s. Every target is met. The edit round-trip is about 20 ms slower (50 ms to 70 ms; p50 32 ms to 40 ms): every network write now takes the graph lock before its row locks, so the 5 clients' writes run one at a time instead of overlapping (schema.md rule 11). That is still a seventh of the 500 ms target. The city run was not repeated.
