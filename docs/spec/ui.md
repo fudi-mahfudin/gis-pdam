@@ -67,6 +67,7 @@ Desktop only, minimum 1366×768.
   - `PIPE_HAS_CUSTOMERS` / `PIPE_HAS_ACTIVE_CUSTOMERS`: **Show Customers (n)** (dock tab) and **Move n Customers to nearest Pipe and retry**. The move is one transaction: each Customer goes to the nearest eligible Pipe other than this one, and then the original operation is retried. If any Customer is more than 50 m from one, the whole operation is rejected with `NO_PIPE_NEARBY`, naming those Customers. On success, a **Moved Customers (n)** dock tab opens for review. *(S9)* *n* is every Customer on the Pipe, and all of them move (Disconnected ones too). The retried operation is the rejected one (Delete, or the form's Save with the same attributes); a rejection raised by a write with no retry (e.g. a direct API call) offers Show Customers only. *Moved Customers (n)* lists Nomor Sambungan, Name, Address, Golongan Tarif, Customer Status, From Pipe, Pipe and Distance (m).
   - `STALE_VERSION`: **Reload feature**. The user's unsaved input stays visible in the banner so it can be copied.
   - `FEATURE_NOT_FOUND` (e.g. after a concurrent split): reload and place the Node again.
+  - *(code review S2)* `CONCURRENT_WRITE` (another edit was saved at the same moment; nothing was saved): **Reload feature**, as for `STALE_VERSION`, then try again.
 
 ## Valve Isolation and trace
 

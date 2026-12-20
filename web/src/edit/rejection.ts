@@ -33,8 +33,9 @@ export function rejectionOf(body: unknown): Rejection | null {
   };
 }
 
-/** Rule codes meaning someone else changed the network first: the banner offers a reload. */
-const RELOAD_RULES = new Set(["STALE_VERSION", "FEATURE_NOT_FOUND"]);
+/** Rule codes meaning someone else changed the network first (or at the same time,
+ * CONCURRENT_WRITE): the banner offers a reload. */
+const RELOAD_RULES = new Set(["STALE_VERSION", "FEATURE_NOT_FOUND", "CONCURRENT_WRITE"]);
 
 /** Whether the rejection banner offers Reload for `rule` (ui.md § Rejection banner). */
 export function offersReload(rule: string): boolean {

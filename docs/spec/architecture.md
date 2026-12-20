@@ -58,7 +58,7 @@ justfile     up, down, test, lint, perf, gen-client, dev-seed, gen-data, fetch-d
 3. `db/` triggers enforce the rules. Splits, merges and Customer reassignment happen there.
 4. Every write returns a **change set**: `{created, updated, deleted}` per layer, with features and their new `version`.
    - *(S7)* Shape: `network.change_set()` in [schema.md](schema.md#other-db-functions). The browser applies it to the snapping index, selects `feature`, and reloads the network tiles by giving their URLs a new `v` parameter (MapLibre 6.23's `refreshTiles` does not reload tiles shown above the source's maxzoom, z16). It reloads after the new selection is drawn: the highlight's `setFilter` re-lays out the loaded tiles, and a reload in flight then can be overwritten with the old tile.
-5. A rejected write raises a **rule code** in `DETAIL`. `api/` maps it to HTTP **422** `{rule, message, feature_ids}`, except `STALE_VERSION`, which maps to **409**. The full code catalogue is in [schema.md § Rule codes](schema.md#rule-codes).
+5. A rejected write raises a **rule code** in `DETAIL`. `api/` maps it to HTTP **422** `{rule, message, feature_ids}`, except `STALE_VERSION`, which maps to **409**. *(code review S2)* A write PostgreSQL aborts for a concurrent one (`40P01`, `40001`) is **409** `CONCURRENT_WRITE` (retryable), never a 500. The full code catalogue is in [schema.md § Rule codes](schema.md#rule-codes).
 
 Optimistic locking, audit and Asset Codes are in [schema.md](schema.md).
 

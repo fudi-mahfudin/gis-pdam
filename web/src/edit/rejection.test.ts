@@ -24,6 +24,10 @@ describe("offersReload", () => {
     expect(offersReload("FEATURE_NOT_FOUND")).toBe(true);
     expect(offersReload("NODE_DEGREE")).toBe(false);
   });
+
+  it("offers reload after a write aborted for a concurrent one (CONCURRENT_WRITE)", () => {
+    expect(offersReload("CONCURRENT_WRITE")).toBe(true);
+  });
 });
 
 describe("offersMoveCustomers", () => {

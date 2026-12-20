@@ -2,12 +2,15 @@
 
 A rejection carries its rule code in DETAIL, and may name its features in HINT as
 `{"feature_ids": [...]}` (`network.reject(rule, message, feature_ids)`). It becomes 422
-`{rule, message, feature_ids}`, or 409 for `STALE_VERSION`. Any other database error is not
-ours to guess at and stays a 500.
+`{rule, message, feature_ids}`, or 409 for `STALE_VERSION`. A transaction PostgreSQL aborts
+for a concurrent one (deadlock 40P01, serialization failure 40001) is a 409 `CONCURRENT_WRITE`:
+nothing was written and the editor may retry. Any other database error is not ours to guess
+at and stays a 500.
 """
 
 import json
 
+import psycopg
 from django.db import Error
 from django.http import HttpRequest, HttpResponse
 from ninja import NinjaAPI, Schema
@@ -38,8 +41,12 @@ RULE_CODES = frozenset(
         "INVALID_FILTER",
         "INVALID_GROUP_BY",
         "EXPORT_TOO_LARGE",
+        "CONCURRENT_WRITE",
     }
 )
+# PostgreSQL's own aborts of a transaction for a concurrent one (SQLSTATE class 40).
+CONCURRENT = (psycopg.errors.DeadlockDetected, psycopg.errors.SerializationFailure)
+CONCURRENT_MESSAGE = "Another edit was saved at the same time: nothing was saved, try again"
 
 
 class Rejection(Schema):
@@ -67,10 +74,13 @@ def feature_ids(diag: object) -> list[int]:
 
 
 def install(api: NinjaAPI) -> None:
-    """Map `db/` rejections to 422/409 on every endpoint of `api`."""
+    """Map `db/` rejections to 422/409, and concurrent aborts to 409, on every endpoint."""
 
     # Ninja types the handler's error as the exception or its class.
     def rejected(request: HttpRequest, error: Error | type[Error]) -> HttpResponse:
+        if isinstance(error, Error) and isinstance(error.__cause__, CONCURRENT):
+            body = Rejection(rule="CONCURRENT_WRITE", message=CONCURRENT_MESSAGE, feature_ids=[])
+            return api.create_response(request, body.model_dump(), status=409)
         rule = rule_code(error) if isinstance(error, Error) else None
         if rule is None:
             raise error
