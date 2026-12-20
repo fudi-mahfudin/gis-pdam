@@ -150,8 +150,26 @@ def _fetch(area: Area, part: int, release_only: bool) -> bytes:
     if data is None:
         if release_only:
             raise SystemExit("the release asset could not be fetched and --release-only is set")
-        data = normalise([_overpass(area, s) for s in selections(area, part)])
+        data = normalise(_overpass_cached(area, part))
     return data
+
+
+def _overpass_cached(area: Area, part: int) -> list[dict[str, Any]]:
+    """One response per selection, each kept on disk as it arrives, so a run that fails on
+    a flaky mirror resumes where it stopped (normalise() deduplicates and sorts, so the
+    result does not depend on which run fetched which piece)."""
+    cache = DATA_DIR / f".parts-{area.name}-{part}"
+    cache.mkdir(parents=True, exist_ok=True)
+    responses = []
+    for i, selection in enumerate(selections(area, part)):
+        piece = cache / f"{i}.json"
+        if not piece.exists():
+            print(f"query {i + 1}/{len(selections(area, part))}", file=sys.stderr)
+            tmp = piece.with_suffix(".tmp")
+            tmp.write_text(json.dumps(_overpass(area, selection)))
+            tmp.rename(piece)
+        responses.append(json.loads(piece.read_text()))
+    return responses
 
 
 def _save(area: Area, part: int, release_only: bool) -> None:
