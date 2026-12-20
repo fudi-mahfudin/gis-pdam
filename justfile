@@ -128,7 +128,7 @@ _test-stack:
 test-ops:
     cd deploy && uv run --frozen pytest
 
-# Generator tests; the Karawaci ones skip unless `just fetch-osm` has run (CI never calls Overpass).
+# Generator tests; the Karawaci ones skip unless `just fetch-osm` has run (CI fetches the release asset).
 test-gen:
     cd generator && uv run --frozen pytest
 
@@ -160,8 +160,8 @@ gen-client:
 # --- data -------------------------------------------------------------------------------------
 
 # Download the pinned OSM extract (snapshot + checksum in generator/pdam_generator/areas.py).
-fetch-osm area="karawaci":
-    cd generator && uv run --frozen python -m pdam_generator.fetch --area {{area}}
+fetch-osm area="karawaci" *args:
+    cd generator && uv run --frozen python -m pdam_generator.fetch --area {{area}} {{args}}
 
 # Generate the synthetic network GeoPackage: `just gen-data [--area karawaci] [--seed N]`.
 gen-data *args:
