@@ -12,7 +12,7 @@ test_compose := "docker compose --project-directory deploy -p " + test_project +
 # The end-to-end stack: the real images, the way `just up` runs them, on other ports.
 e2e_project := env("PDAM_E2E_PROJECT", "pdam-e2e")
 e2e_compose := "docker compose --project-directory deploy -p " + e2e_project + " --env-file deploy/tests/test.env -f deploy/compose.yaml"
-e2e_https_port := "18443"
+e2e_https_port := env("HTTPS_PORT", "18443")
 
 default:
     @just --list
