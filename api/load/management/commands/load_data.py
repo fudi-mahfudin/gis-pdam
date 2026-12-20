@@ -1,8 +1,9 @@
 """`manage.py load_data <file.gpkg> [--replace]`: the Load, run by `just load-data`.
 
 ogr2ogr → `staging` → `network.load_from_staging()` (dummy-data.md § Load). The Load itself
-runs in one transaction as the loader role; after commit, the summary prints the feature
-counts and, once `network.validation_report()` exists (S12), the findings per check.
+runs in one transaction as the loader role; after commit, the network tables are vacuumed
+and analysed (S17), and the summary prints the feature counts and, once
+`network.validation_report()` exists (S12), the findings per check.
 """
 
 import hashlib
@@ -22,6 +23,17 @@ def sha256(path: Path) -> str:
         for chunk in iter(lambda: file.read(1 << 20), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _vacuum() -> None:
+    """Now, not when autovacuum gets round to it (S17): statistics for the planner, and the
+    trigram (GIN) indexes' pending lists merged. Until then, at city scale, the first searches
+    after a Load took over a second. Outside the Load's transaction (VACUUM cannot be in one)."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "VACUUM (ANALYZE) network.golongan_tarif, network.zones, network.nodes,"
+            " network.pipes, network.customers"
+        )
 
 
 class Command(BaseCommand):
@@ -54,6 +66,7 @@ class Command(BaseCommand):
             rule = getattr(diag, "message_detail", None) or "Load failed"
             message = getattr(diag, "message_primary", None) or str(error)
             raise CommandError(f"{rule}: {message}") from error
+        _vacuum()
         self.stdout.write(f"Loaded {source} in {time.monotonic() - started:.0f} s")
         for layer, features in counts:
             self.stdout.write(f"  {layer:<15} {features:>8}")

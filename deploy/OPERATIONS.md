@@ -13,6 +13,7 @@ The stack is four Compose services: `db` (PostGIS), `api` (Django), `proxy` (Cad
    - Set `POSTGRES_PASSWORD` and `DJANGO_SECRET_KEY` to long random values, for example `openssl rand -base64 32`.
    - Set `SITE_ADDRESS` and `DJANGO_ALLOWED_HOSTS` to the name staff type in the browser. Choose the TLS mode (next section).
    - Set `BACKUP_DIR` if the dumps should go somewhere other than `deploy/backups/`.
+   - The database is sized for the documented minimum server (4 vCPU, 8 GB RAM): `PG_SHARED_BUFFERS=2GB`, `PG_EFFECTIVE_CACHE_SIZE=6GB`, `PG_WORK_MEM=32MB`, `PG_MAINTENANCE_WORK_MEM=512MB` by default. On a bigger server, set them to about ¼, ¾, the same and 1/16 of its RAM. The db container gets 1 GB of `/dev/shm` for parallel queries (`deploy/compose.yaml`).
 5. Run `just up`. It waits until every service is healthy.
 6. Create the first Admin:
    ```sh

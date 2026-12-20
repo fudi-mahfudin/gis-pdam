@@ -35,5 +35,6 @@ def generate(doc: dict[str, Any], area: Area, seed: int, out: Path) -> None:
     zone_of = [locator.zone(Point(c.xy)) for c in network.customers]
     snapshot_year = int(area.snapshot[:4])
     customer_attrs.assign(network, extract, zone_of, snapshot_year, area.nomor_prefix, rng)
-    extra = customer_layers(network, attribution(area))
+    # The city scale has no manifest (dummy-data.md § Distribution).
+    extra = customer_layers(network, attribution(area), manifest=area.published)
     gpkg.write(out, [*layers(extract.kelurahan, network, area), *extra], area.snapshot)

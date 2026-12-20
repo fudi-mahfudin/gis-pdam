@@ -181,22 +181,41 @@ test-e2e:
     (cd web && E2E_BASE_URL="https://localhost:{{e2e_https_port}}" E2E_PASSWORD="e2e-password-123" \
         E2E_DATASET=$dataset E2E_COMPOSE="{{e2e_compose}}" pnpm run e2e)
 
-# `[perf]`: start a stack, load the dataset, run p95 per scenario with 5 concurrent clients, remove it.
-# The perf user is an Editor: the edit round-trip scenario writes (it runs last).
-# The dataset file is PDAM_KARAWACI_GPKG (default: where `just fetch-data` puts it).
-perf dataset="karawaci":
+# The perf user is an Editor: the edit round-trip scenarios write (they run last).
+# `just perf` is Karawaci (PDAM_KARAWACI_GPKG, default where `just fetch-data` puts it);
+# `just perf --dataset city` is the city scale (PDAM_CITY_GPKG, default where
+# `just gen-data --area kota-tangerang` puts it). Results: docs/spec/perf-results.md.
+# `[perf]`: start a stack, time the Load, run p95 per scenario (5 clients) against the NFR table.
+[positional-arguments]
+perf *args:
     #!/usr/bin/env bash
     set -euo pipefail
-    file=${PDAM_KARAWACI_GPKG:-generator/out/karawaci.gpkg}
-    [ -f "$file" ] || { echo "$file: no such file (run \`just fetch-data\` first?)" >&2; exit 1; }
-    trap '{{perf_compose}} down -v --remove-orphans' EXIT
+    dataset=karawaci
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --dataset) dataset=${2:-}; shift 2 || shift ;;
+            --dataset=*) dataset=${1#--dataset=}; shift ;;
+            karawaci|city) dataset=$1; shift ;;
+            *) echo "usage: just perf [--dataset karawaci|city]" >&2; exit 2 ;;
+        esac
+    done
+    case "$dataset" in
+        karawaci) file=${PDAM_KARAWACI_GPKG:-generator/out/karawaci.gpkg}; make="just fetch-data" ;;
+        city) file=${PDAM_CITY_GPKG:-generator/out/kota-tangerang.gpkg}; make="just gen-data --area kota-tangerang" ;;
+        *) echo "usage: just perf [--dataset karawaci|city]" >&2; exit 2 ;;
+    esac
+    [ -f "$file" ] || { echo "$file: no such file (run \`$make\` first?)" >&2; exit 1; }
+    # On a miss, the api's errors are shown before the stack goes (an HTTP 500 names no cause).
+    trap 'status=$?; [ $status -eq 0 ] || {{perf_compose}} logs --no-log-prefix api 2>&1 | grep -E -A12 "^Traceback|ERROR" | tail -60 >&2 || true; {{perf_compose}} down -v --remove-orphans' EXIT
     {{perf_compose}} up -d --build --wait db api proxy
     {{perf_compose}} exec -T -e PDAM_USER_PASSWORD=perf-password-123 api python manage.py ensure_user perf editor
     dir=$(cd "$(dirname "$file")" && pwd)
+    started=$(date +%s)
     {{perf_compose}} run --rm --no-deps -T -v "$dir:/load:ro" api \
         python manage.py load_data "/load/$(basename "$file")"
+    load_seconds=$(( $(date +%s) - started ))
     (cd deploy/perf && python3 -m pdam_perf --base-url "https://localhost:{{e2e_https_port}}" \
-        --username perf --password perf-password-123 --dataset {{dataset}})
+        --username perf --password perf-password-123 --dataset "$dataset" --load-seconds "$load_seconds")
 
 # Regenerate the OpenAPI document and the typed web/ client from the api.
 gen-client:

@@ -171,3 +171,13 @@ def test_pipes_carry_what_the_pipes_tab_shows(db: psycopg.Connection) -> None:
     west, south, east, north = broken["bbox"]
     assert west < east
     assert south == pytest.approx(north, abs=1e-5)
+
+
+def test_a_second_isolation_in_the_same_transaction_sees_an_edit_made_in_between(
+    db: psycopg.Connection,
+) -> None:
+    # S17 builds the graph once per call into a temporary table: it must not be stale.
+    assert "V6" in answer(db, isolate(db, "V1-J2"))["valves"]
+    db.execute("UPDATE network.nodes SET operable = false WHERE id = %s", (node(db, "V6"),))
+
+    assert "V6" not in answer(db, isolate(db, "V1-J2"))["valves"]

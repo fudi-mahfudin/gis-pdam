@@ -1,7 +1,8 @@
 """The `just perf` harness: percentiles, the tiles a view needs, and the result table."""
 
+from pdam_perf.__main__ import DATASETS, load_result, measure, target
 from pdam_perf.edits import split_points, strips
-from pdam_perf.scenarios import keystrokes
+from pdam_perf.scenarios import Run, keystrokes, tile_sample
 from pdam_perf.stats import Result, p95, report
 from pdam_perf.tiles import area_tiles, viewport_tiles
 
@@ -69,3 +70,61 @@ def test_a_split_point_is_the_middle_of_a_distribution_pipes_longest_segment() -
     }
 
     assert list(split_points(collection)) == [(1, 3, [0.001, 0.002])]
+
+
+def test_the_city_tile_sample_is_a_fixed_size_draw_from_every_tile_over_the_city() -> None:
+    city = DATASETS["city"]
+    every = set(tile_sample(city.bbox))
+    assert city.tile_limit is not None
+
+    drawn = tile_sample(city.bbox, city.tile_limit)
+
+    assert len(drawn) == city.tile_limit < len(every)
+    assert set(drawn) <= every
+    assert drawn == tile_sample(city.bbox, city.tile_limit)  # the same draw on every run
+
+
+def test_the_karawaci_tile_sample_is_every_tile_over_karawaci() -> None:
+    karawaci = DATASETS["karawaci"]
+
+    assert karawaci.tile_limit is None
+    assert len(tile_sample(karawaci.bbox, None)) == len(tile_sample(karawaci.bbox))
+
+
+def test_each_dataset_is_measured_against_its_own_column_of_the_nfr_table() -> None:
+    # prd.md § Non-functional requirements: Karawaci | City scale.
+    expected = {
+        "tile": (0.300, 0.800),
+        "valve isolation": (1.0, 3.0),
+        "edit round-trip": (0.500, 1.0),
+        "search-as-you-type": (0.200, 0.300),
+        "zone summary": (2.0, 10.0),
+        "validation report": (10.0, 60.0),
+        "initial map load": (3.0, 3.0),
+        "load-data": (300.0, 1800.0),
+    }
+    for scenario, (karawaci, city) in expected.items():
+        assert target(scenario, "karawaci") == karawaci
+        assert target(scenario, "city") == city
+
+
+def test_the_timed_load_is_a_row_of_the_result_table() -> None:
+    (row,) = load_result(1500.0, "city")
+
+    assert row.scenario == "load-data"
+    assert row.ok
+    assert not load_result(2000.0, "city")[0].ok
+    assert load_result(None, "city") == []
+
+
+def test_a_scenario_that_fails_is_a_missed_row_and_the_run_goes_on() -> None:
+    def broken(_: Run) -> list[float]:
+        raise RuntimeError("/api/validation: HTTP 500")
+
+    run = Run("https://localhost", "perf", "password", 5, DATASETS["city"])
+    failed = measure("validation report", broken, run, 60.0)
+    lines, ok = report([failed, Result("tile", [0.1], target=0.8)])
+
+    assert not ok
+    assert "ERROR /api/validation: HTTP 500" in lines[1]
+    assert lines[2].split()[-1] == "ok"

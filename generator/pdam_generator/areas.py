@@ -8,6 +8,8 @@ SUPPLY_ZONE = "Zona 2"
 @dataclass(frozen=True)
 class Area:
     name: str
+    # The area's boundary: a kecamatan (admin_level 6), or the kota (5) at city scale. Its
+    # Zones are the admin_level 7 kelurahan inside it.
     kecamatan_relation: int
     # IPA Sitanala, the Source: outside every Zone (dummy-data.md § Source, Reservoir, Pumps).
     source_lonlat: tuple[float, float]
@@ -24,6 +26,9 @@ class Area:
     dataset_sha256: str
     # The area part of Nomor Sambungan: KRW-ZZ-NNNNNN (dummy-data.md § Codes).
     nomor_prefix: str
+    # False for the city scale (S17): its extract and GeoPackage are never pinned, published
+    # or committed, and the GeoPackage has no manifest (dummy-data.md § Distribution).
+    published: bool = True
 
 
 KARAWACI = Area(
@@ -42,4 +47,23 @@ KARAWACI = Area(
     nomor_prefix="KRW",
 )
 
-AREAS = {KARAWACI.name: KARAWACI}
+# The city scale (S17), performance tests only: all 13 kecamatan of Kota Tangerang (rel
+# 7641583, admin_level 5). Fetched undated on the day it is fetched; never published.
+KOTA_TANGERANG = Area(
+    name="kota-tangerang",
+    kecamatan_relation=7641583,
+    # IPA Sitanala lies inside the city, and the generator needs the Source outside every
+    # Zone with a straight Transmission Pipe that crosses no road: the nearest such site is
+    # ~300 m past the city's western boundary (Kabupaten Tangerang), ~3 km from Sitanala.
+    source_lonlat=(106.5971, -6.1464),
+    snapshot="2026-12-20T00:00:00Z",
+    extract_sha256="",
+    context_sha256="",
+    customers=200_000,
+    dataset_url="",
+    dataset_sha256="",
+    nomor_prefix="TNG",
+    published=False,
+)
+
+AREAS = {area.name: area for area in (KARAWACI, KOTA_TANGERANG)}

@@ -13,6 +13,7 @@ from urllib.parse import urlencode
 
 from pdam_perf import edits, moving, saving
 from pdam_perf.client import Client
+from pdam_perf.edits import Bbox
 from pdam_perf.tiles import area_tiles, viewport_tiles
 
 # Each vector source's minzoom (styles/network.json): a browser asks for no tile below it.
@@ -22,9 +23,10 @@ INITIAL_VIEW = (106.615, -6.1825, 13)
 MAP_SIZE = (1366 - 330, 768 - 48)
 # A browser opens about this many requests to the app at once.
 BROWSER_CONNECTIONS = 6
-# What users type into the search box (ui.md § Search): codes, a name, streets and Zones.
+# What users type into the search box (ui.md § Search): a Nomor Sambungan (its area prefix
+# first), codes, a name, streets and Zones.
 SEARCH_TERMS = [
-    "KRW-03-000123",
+    "-03-000123",
     "VLV-0001",
     "PIP-00020",
     "AM8607",
@@ -41,6 +43,21 @@ DROPDOWN_ROWS = 10
 
 
 @dataclass(frozen=True)
+class Dataset:
+    """What the scenarios need to know of a dataset."""
+
+    # The lon/lat bbox of its Zones (west, south, east, north): the tiles are drawn over it.
+    bbox: Bbox
+    # Where the edit scenarios find their Pipes: a Karawaci-sized part, so their untimed
+    # setup (the Pipes of a strip) stays small at city scale.
+    edit_bbox: Bbox
+    # Tiles per client, drawn at random from every tile over `bbox` (None: all of them).
+    tile_limit: int | None
+    # The area part of Nomor Sambungan (generator/pdam_generator/areas.py).
+    nomor_prefix: str
+
+
+@dataclass(frozen=True)
 class Run:
     """Where and as whom the scenarios run."""
 
@@ -48,7 +65,7 @@ class Run:
     username: str
     password: str
     clients: int
-    bbox: tuple[float, float, float, float]
+    dataset: Dataset
 
     def client(self) -> Client:
         client = Client(self.base_url)
@@ -60,14 +77,16 @@ def tile_path(layer: str, z: int, x: int, y: int) -> str:
     return f"/tiles/{layer}/{z}/{x}/{y}.pbf"
 
 
-def tile_sample(bbox: tuple[float, float, float, float]) -> list[str]:
-    """Every tile a browser could ask for over the area, z12-z16, for each layer."""
-    return [
+def tile_sample(bbox: Bbox, limit: int | None = None) -> list[str]:
+    """Every tile a browser could ask for over the area, z12-z16, for each layer; or a
+    fixed random draw of `limit` of them (the city has about twelve times Karawaci's)."""
+    every = [
         tile_path(layer, z, x, y)
         for z, x, y in area_tiles(bbox, [12, 13, 14, 15, 16])
         for layer, minzoom in LAYER_MINZOOM.items()
         if z >= minzoom
     ]
+    return every if limit is None else random.Random(0).sample(every, limit)
 
 
 def each_client(run: Run, work: Callable[[Client, int], list[float]]) -> list[float]:
@@ -79,7 +98,7 @@ def each_client(run: Run, work: Callable[[Client, int], list[float]]) -> list[fl
 
 def tiles(run: Run) -> list[float]:
     """Every client fetches the whole tile sample, in its own shuffled order (uncached)."""
-    sample = tile_sample(run.bbox)
+    sample = tile_sample(run.dataset.bbox, run.dataset.tile_limit)
 
     def work(client: Client, seed: int) -> list[float]:
         paths = random.Random(seed).sample(sample, len(sample))
@@ -123,9 +142,10 @@ def keystrokes(term: str) -> list[str]:
 def search_as_you_type(run: Run) -> list[float]:
     """Every client types every term; each keystroke asks for the dropdown (no debounce, so
     this is a worst case)."""
+    terms = [run.dataset.nomor_prefix + SEARCH_TERMS[0], *SEARCH_TERMS[1:]]
     paths = [
         "/api/search?" + urlencode({"q": text, "limit": DROPDOWN_ROWS})
-        for term in SEARCH_TERMS
+        for term in terms
         for text in keystrokes(term)
     ]
 
@@ -150,14 +170,15 @@ def zone_summary(run: Run) -> list[float]:
 
 def edit_round_trip(run: Run) -> list[float]:
     """Place Valve and Draw Pipe into a Pipe, each until its change set has arrived (S7)."""
-    return edits.edits([run.client() for _ in range(run.clients)], run.bbox)
+    return edits.edits([run.client() for _ in range(run.clients)], run.dataset.edit_bbox)
 
 
 def save_and_delete_round_trip(run: Run) -> list[float]:
     """Save a Pipe (PATCH) and delete a Valve with a merge, each until its change set (S8)."""
-    return saving.saves_and_deletes([run.client() for _ in range(run.clients)], run.bbox)
+    clients = [run.client() for _ in range(run.clients)]
+    return saving.saves_and_deletes(clients, run.dataset.edit_bbox)
 
 
 def move_to_nearest_round_trip(run: Run) -> list[float]:
     """Move a Pipe's Customers (at most 20) to the nearest Pipe and abandon it (S9)."""
-    return moving.moves([run.client() for _ in range(run.clients)], run.bbox)
+    return moving.moves([run.client() for _ in range(run.clients)], run.dataset.edit_bbox)

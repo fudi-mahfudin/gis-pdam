@@ -21,10 +21,12 @@ class Result:
     scenario: str
     samples: list[float]
     target: float
+    # Why the scenario could not run to the end (it then counts as missed).
+    error: str | None = None
 
     @property
     def ok(self) -> bool:
-        return p95(self.samples) <= self.target
+        return self.error is None and p95(self.samples) <= self.target
 
 
 def _ms(seconds: float) -> str:
@@ -36,6 +38,9 @@ def report(results: list[Result]) -> tuple[list[str], bool]:
     row = "{:<20} {:>6} {:>8} {:>8} {:>8}  {}"
     lines = [row.format("scenario", "n", "p50", "p95", "target", "result")]
     for r in results:
+        if r.error is not None:
+            lines.append(row.format(r.scenario, 0, "-", "-", _ms(r.target), f"ERROR {r.error}"))
+            continue
         lines.append(
             row.format(
                 r.scenario,

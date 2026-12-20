@@ -7,7 +7,8 @@ from pathlib import Path
 import pytest
 
 from tests.checks import CHECKS
-from tests.gpkg_reader import read_layer
+from tests.conftest import run_fixture
+from tests.gpkg_reader import query, read_layer
 from tests.manifest import manifest
 
 
@@ -29,3 +30,13 @@ def test_manifest_rows_name_real_features_and_known_checks(gpkg: Path) -> None:
         assert row["note"]
         codes = {f[keys[row["layer"]]] for f in read_layer(gpkg, row["layer"])}
         assert row["feature"] in codes
+
+
+def test_an_unpublished_area_such_as_the_city_scale_has_no_manifest(
+    fixture_osm: Path, tmp_path: Path
+) -> None:
+    gpkg = run_fixture(fixture_osm, tmp_path / "city.gpkg", 20261220, "unpublished")
+
+    tables = {name for (name,) in query(gpkg, "SELECT table_name FROM gpkg_contents")}
+    assert "manifest" not in tables
+    assert {"zones", "nodes", "pipes", "customers"} <= tables

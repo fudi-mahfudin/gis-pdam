@@ -30,7 +30,8 @@ def pipe_code(index: int) -> str:
     return f"PIP-{index + 1:06d}"
 
 
-def customer_layers(network: Network, description: str) -> list[Layer]:
+def customer_layers(network: Network, description: str, manifest: bool = True) -> list[Layer]:
+    """The `customers` layer, and the `manifest` table unless `manifest` is False."""
     rows = [
         (
             *(c.attrs.get(name) for name, _ in CUSTOMER_COLUMNS),
@@ -51,11 +52,11 @@ def customer_layers(network: Network, description: str) -> list[Layer]:
     manifest_rows = [
         (f.check_code, f.layer, codes[f.layer][f.index], f.note) for f in network.findings
     ]
-    manifest = Layer(
+    manifest_table = Layer(
         "manifest",
         None,
         MANIFEST_COLUMNS,
         manifest_rows,
         "Deliberate Validation Report findings seeded by the generator (dummy-data.md)",
     )
-    return [customers, manifest]
+    return [customers, manifest_table] if manifest else [customers]

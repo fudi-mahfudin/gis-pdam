@@ -20,6 +20,22 @@ services:
       DB_LAN_CIDR: ${DB_LAN_CIDR:-}
     # No `ports:` here: the db is reachable only from the other services unless the operator
     # adds compose.db-port.yaml (deploy/OPERATIONS.md § DB access).
+    # Sized for the reference server (4 vCPU / 8 GB, SSD; prd.md § Non-functional), S17. The
+    # Docker default /dev/shm (64 MB) is too small for parallel queries: five concurrent
+    # Validation Reports at city scale failed with "could not resize shared memory segment".
+    shm_size: 1gb
+    command:
+      - postgres
+      - -c
+      - shared_buffers=${PG_SHARED_BUFFERS:-2GB}
+      - -c
+      - effective_cache_size=${PG_EFFECTIVE_CACHE_SIZE:-6GB}
+      - -c
+      - work_mem=${PG_WORK_MEM:-32MB}
+      - -c
+      - maintenance_work_mem=${PG_MAINTENANCE_WORK_MEM:-512MB}
+      - -c
+      - random_page_cost=1.1
     volumes:
       - db-data:/var/lib/postgresql
     healthcheck:

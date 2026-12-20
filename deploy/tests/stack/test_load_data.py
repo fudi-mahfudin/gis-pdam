@@ -28,6 +28,12 @@ SELECT string_agg(DISTINCT version::text, ',') FROM (
     UNION ALL SELECT version FROM network.pipes UNION ALL SELECT version FROM network.customers
 ) AS v
 """
+ANALYZED = f"""
+SELECT count(*) FROM pg_stat_user_tables
+WHERE schemaname = 'network' AND relname IN ({", ".join(f"'{t}'" for t in LAYERS)})
+    AND last_analyze > now() - interval '10 minutes'
+    AND last_vacuum > now() - interval '10 minutes'
+"""
 GENERATE_FIXTURE = """
 import json, sys
 from pathlib import Path
@@ -127,6 +133,8 @@ def test_a_load_into_an_empty_network_commits_in_5_min_with_counts_matching_the_
     assert printed_findings(result.stdout) == manifest_counts(path)
     assert stack.sql("SELECT operation FROM network.audit_tx") == "load"
     assert stack.sql(VERSIONS) == "1"
+    # S17: vacuumed and analysed at once (statistics, and the GIN pending lists merged).
+    assert stack.sql(ANALYZED) == str(len(LAYERS))
 
 
 def test_a_load_into_a_network_with_data_is_refused(

@@ -36,10 +36,10 @@ def fixture_area() -> Area:
     )
 
 
-def run_fixture(osm_file: Path, out: Path, seed: int) -> Path:
+def run_fixture(osm_file: Path, out: Path, seed: int, *flags: str) -> Path:
     """Generate in a fresh interpreter, so str-hash randomisation would show up as a diff."""
     subprocess.run(
-        [sys.executable, "-m", "tests.run_fixture", str(osm_file), str(out), str(seed)],
+        [sys.executable, "-m", "tests.run_fixture", str(osm_file), str(out), str(seed), *flags],
         cwd=GENERATOR,
         check=True,
     )

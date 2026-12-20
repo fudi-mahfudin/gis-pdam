@@ -18,13 +18,13 @@ import hashlib
 import json
 import re
 import sys
-import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any
 
 import truststore
 
+from pdam_generator import overpass
 from pdam_generator.areas import AREAS, Area
 
 DATA_DIR = Path(__file__).parent.parent / "data" / "osm"
@@ -35,14 +35,10 @@ RELEASE_ASSETS = {
         _RELEASE + "osm-karawaci-context-20261220.json",
     ),
 }
-# maps.mail.ru worked on 2026-12-20; the others are fallbacks (Overpass mirrors are flaky).
-MIRRORS = [
-    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-    "https://overpass.private.coffee/api/interpreter",
-    "https://overpass-api.de/api/interpreter",
-]
-USER_AGENT = "pdam-generator/0.1 (synthetic dataset build)"
-BBOX = {"karawaci": "-6.225,106.565,-6.150,106.650"}
+BBOX = {
+    "karawaci": "-6.225,106.565,-6.150,106.650",
+    "kota-tangerang": "-6.260,106.548,-6.095,106.752",
+}
 HIGHWAYS = "trunk|primary|secondary|tertiary|residential|living_street"
 EXCLUDED_LANDUSE = "industrial|cemetery|reservoir|basin"
 CONTEXT = [
@@ -65,14 +61,36 @@ def _quarters(bbox: str) -> list[str]:
     return [",".join(f"{v:.4f}" for v in box) for box in boxes]
 
 
+def _boxes(area: Area) -> list[str]:
+    """Karawaci by quarter; the city (about five times its bbox) by sixteenth, so each box
+    is smaller than a Karawaci quarter was."""
+    quarters = _quarters(BBOX[area.name])
+    return quarters if area.published else [b for q in quarters for b in _quarters(q)]
+
+
 def selections(area: Area, part: int) -> list[str]:
     """The Overpass statements of one file of the extract, one query each."""
-    if part == 0:
+    if part == 0 and area.published:
         return [
             '(rel["boundary"="administrative"]["admin_level"~"^(6|7)$"];\n'
             f' way["highway"~"^({HIGHWAYS})$"];);\n'
         ]
-    return [f"{c}({box});\n" for c in CONTEXT for box in _quarters(BBOX[area.name])]
+    if part == 0:  # the city: the kota boundary too, and every statement boxed
+        return [
+            f'(rel["boundary"="administrative"]["admin_level"~"^(5|6|7)$"]({box});\n'
+            f' way["highway"~"^({HIGHWAYS})$"]({box}););\n'
+            for box in _boxes(area)
+        ]
+    if area.published:
+        return [f"{c}({box});\n" for c in CONTEXT for box in _boxes(area)]
+    # The city: one union per box (the queueing on busy mirrors, not the size, is what makes
+    # its 112 single-selection queries slow); a box a mirror refuses is still split.
+    return ["(" + "".join(f"{c}({box}); " for c in CONTEXT) + ");\n" for box in _boxes(area)]
+
+
+def is_dated(area: Area, part: int) -> bool:
+    """Only the published `network` file is an attic (`date:`) query (see query())."""
+    return part == 0 and area.published
 
 
 _TYPE_ORDER = {"node": 0, "way": 1, "relation": 2}
@@ -112,11 +130,12 @@ def normalise(responses: list[dict[str, Any]]) -> bytes:
 
 def read_pinned(area: Area) -> dict[str, Any]:
     """Both files of the extract, checksums verified, as one document (elements deduplicated:
-    a node can belong to a road and a building)."""
+    a node can belong to a road and a building). An unpublished area (the city scale) has
+    no pins and is read as fetched."""
     elements: dict[tuple[str, int], Any] = {}
     for path, pinned in zip(extract_paths(area), _pins(area), strict=True):
         data = path.read_bytes()
-        if hashlib.sha256(data).hexdigest() != pinned:
+        if area.published and hashlib.sha256(data).hexdigest() != pinned:
             raise ValueError(f"{path} does not match the pinned snapshot checksum")
         for e in json.loads(data)["elements"]:
             elements[(e["type"], e["id"])] = e
@@ -137,19 +156,7 @@ def _from_release(url: str, pinned: str) -> bytes | None:
 
 
 def _overpass(area: Area, selection: str, dated: bool) -> dict[str, Any]:
-    body = urllib.parse.urlencode({"data": query(area, selection, dated)}).encode()
-    for mirror in MIRRORS:
-        # overpass-api.de refuses the default Python-urllib User-Agent with 406.
-        request = urllib.request.Request(mirror, data=body, headers={"User-Agent": USER_AGENT})
-        try:
-            with urllib.request.urlopen(request, timeout=300) as response:
-                result: dict[str, Any] = json.load(response)
-            if "remark" not in result:  # a runtime error (out of memory) comes as a remark
-                return result
-            print(f"{mirror}: {result['remark']}", file=sys.stderr)
-        except (OSError, ValueError) as error:
-            print(f"{mirror}: {error}", file=sys.stderr)
-    raise SystemExit("every Overpass mirror failed")
+    return overpass.post(query(area, selection, dated))
 
 
 _BOX = re.compile(r"\((-?[\d.]+,-?[\d.]+,-?[\d.]+,-?[\d.]+)\);")
@@ -174,7 +181,7 @@ def _overpass_split(area: Area, selection: str, dated: bool, depth: int = 0) -> 
 
 def _fetch(area: Area, part: int, release_only: bool) -> bytes:
     pinned = _pins(area)[part]
-    urls = RELEASE_ASSETS.get(area.name)
+    urls = RELEASE_ASSETS.get(area.name) if area.published else None
     data = _from_release(urls[part], pinned) if urls else None
     if data is None:
         if release_only:
@@ -195,7 +202,7 @@ def _overpass_cached(area: Area, part: int) -> list[dict[str, Any]]:
         if not piece.exists():
             print(f"query {i + 1}/{len(selections(area, part))}", file=sys.stderr)
             tmp = piece.with_suffix(".tmp")
-            tmp.write_text(json.dumps(_overpass_split(area, selection, dated=part == 0)))
+            tmp.write_text(json.dumps(_overpass_split(area, selection, dated=is_dated(area, part))))
             tmp.rename(piece)
         responses.append(json.loads(piece.read_text()))
     return responses
@@ -206,6 +213,10 @@ def _save(area: Area, part: int, release_only: bool) -> None:
     path, pinned = extract_paths(area)[part], _pins(area)[part]
     if path.exists() and hashlib.sha256(path.read_bytes()).hexdigest() == pinned:
         print(f"{path} already matches the pinned checksum")
+        return
+    if not area.published and path.exists():
+        # Never pinned (city scale): delete the file (and .parts-*) to fetch it afresh.
+        print(f"{path} exists (unpinned, not refetched)")
         return
     if not pinned and release_only:
         # Nothing published to fetch yet; the tests that need this file skip.
@@ -218,7 +229,7 @@ def _save(area: Area, part: int, release_only: bool) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(data)
     print(f"{path} ({len(data)} bytes, sha256 {digest})")
-    if not pinned:
+    if not pinned and area.published:
         # A new extract (a new area or snapshot) is pinned once, by hand, from this digest.
         print(f"not pinned yet: put sha256 {digest} in areas.py and publish the file")
 
