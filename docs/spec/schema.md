@@ -99,6 +99,7 @@ Each rejection raises an exception with the code in `DETAIL`. `api/` returns HTT
 | `NOMOR_SAMBUNGAN_TAKEN` | Customer | Duplicate Nomor Sambungan (editor or Load) |
 | `NOMOR_SAMBUNGAN_MISSING` | Customer | Empty Nomor Sambungan (Load) |
 | `INVALID_ASSET_CODE` | 12 | A loaded Asset Code does not match `XXX-NNNNNN` for its type |
+| `NETWORK_NOT_EMPTY` | Load | A Load without `--replace` into a network that has Zones, Nodes, Pipes or Customers |
 
 The implementing slice may add codes. It adds each one to this table along with its test.
 
@@ -140,7 +141,7 @@ The implementing slice may add codes. It adds each one to this table along with 
 | `network.report_pipe_length(group_by text[], filters jsonb, zone_id)` and siblings | The four reports, `STABLE` |
 | `network.validation_report()` | Returns `{check_code, severity, feature, message}` for the 8 checks below |
 | `network.move_customers_to_nearest(pipe_id)` | One transaction; 50 m limit (`NO_PIPE_NEARBY`) |
-| `network.load_from_staging()` | The Load (see [dummy-data.md § Load](dummy-data.md#load)) |
+| `network.load_from_staging(source, replace)` | The Load (see [dummy-data.md § Load](dummy-data.md#load)); returns the feature count per table. Loader role only |
 
 ## Validation Report checks
 

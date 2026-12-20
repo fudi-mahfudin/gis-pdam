@@ -43,6 +43,10 @@ def main() -> None:
     args = parser.parse_args()
     area = AREAS[args.area]
     out = args.out or OUT_DIR / f"{area.name}.gpkg"
+    if not area.dataset_sha256:
+        # Nothing published to fetch yet (issue 20); CI's Karawaci load test then skips.
+        print(f"the {area.name} dataset is not published yet (areas.py): skipped", file=sys.stderr)
+        return
     try:
         download(area.dataset_url, area.dataset_sha256, out)
     except (OSError, ChecksumMismatchError) as error:

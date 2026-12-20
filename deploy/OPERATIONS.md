@@ -149,6 +149,21 @@ docker compose --project-directory deploy -f deploy/compose.yaml exec db \
 
 Compare the counts with the live database, and with the Validation Report once it exists. Write down the date and the result. `just test` runs the same check automatically (`deploy/tests/stack/test_backup_restore.py`).
 
+## Loading the network data
+
+The network and its Customers enter through one command, from a GeoPackage that meets the Staging Contract (`db/STAGING_CONTRACT.md`). A PDAM's own data is mapped to the contract first, in QGIS Desktop or with `ogr2ogr`.
+
+```sh
+just fetch-data                    # the synthetic Karawaci dataset, to generator/out/karawaci.gpkg
+just load-data                     # or: just load-data path/to/file.gpkg
+just load-data --replace <file>    # replace everything that is loaded now
+```
+
+- `just load-data` refuses if the network already has data (`NETWORK_NOT_EMPTY`).
+- `--replace` asks you to type `replace`, takes a backup (`just backup`), then replaces every Zone, Node, Pipe and Customer **and the whole Edit History** in one transaction. To undo it, restore that backup (see *Rebuilding the live database*).
+- The Load is one transaction: the first rule violation aborts it, prints its rule code and the staging row (`staging.<table> fid <n> (<code>)`), and nothing changes. The rows stay in schema `staging` for inspection. Fix the file and run it again.
+- After it commits, it prints the feature count per table (and the Validation Report findings per check, once that exists). Karawaci takes well under the 5-minute target.
+
 ## Upgrade
 
 ```sh

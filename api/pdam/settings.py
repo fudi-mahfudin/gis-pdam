@@ -29,6 +29,7 @@ INSTALLED_APPS = [
     "accounts.apps.AccountsConfig",
     "endpoints",
     "tiles",
+    "load",
 ]
 
 MIDDLEWARE = [

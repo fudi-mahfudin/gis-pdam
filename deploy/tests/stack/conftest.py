@@ -22,12 +22,13 @@ class Stack:
     database: str
 
     def just(
-        self, *args: str, env: dict[str, str] | None = None
+        self, *args: str, env: dict[str, str] | None = None, stdin: str = ""
     ) -> subprocess.CompletedProcess[str]:
         """Run a recipe from the repo root; the result is returned whatever its exit status."""
         return subprocess.run(
             ["just", *args],
             cwd=ROOT,
+            input=stdin,
             capture_output=True,
             text=True,
             env={**os.environ, **(env or {})},

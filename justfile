@@ -171,6 +171,34 @@ gen-data *args:
 fetch-data area="karawaci":
     cd generator && uv run --frozen python -m pdam_generator.fetch_data --area {{area}}
 
+# The file defaults to the dataset `just fetch-data` downloads. --replace asks for confirmation,
+# takes a backup (`just backup`), then replaces the network and its Edit History.
+# Load a GeoPackage meeting the Staging Contract into the empty network: `just load-data [--replace] [file]`.
+[positional-arguments]
+load-data *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    replace=""
+    file=generator/out/karawaci.gpkg
+    for arg in "$@"; do
+        case "$arg" in
+            --replace) replace=--replace ;;
+            -*) echo "usage: just load-data [--replace] [file.gpkg]" >&2; exit 2 ;;
+            *) file=$arg ;;
+        esac
+    done
+    [ -f "$file" ] || { echo "$file: no such file (run \`just fetch-data\` first?)" >&2; exit 1; }
+    if [ -n "$replace" ]; then
+        printf "Replace the whole network and its Edit History with %s? Type 'replace' to confirm: " "$file" >&2
+        read -r answer || true
+        [ "$answer" = "replace" ] || { echo "Not confirmed: nothing was changed." >&2; exit 1; }
+        echo "Backing up first (just backup):"
+        just backup
+    fi
+    dir=$(cd "$(dirname "$file")" && pwd)
+    {{compose}} run --rm --no-deps -T -v "$dir:/load:ro" api \
+        python manage.py load_data "/load/$(basename "$file")" $replace
+
 # Maintainers: regenerate the Karawaci GeoPackage and publish it as the release asset fetch-data uses.
 publish-data:
     #!/usr/bin/env bash

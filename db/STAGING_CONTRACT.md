@@ -1,8 +1,8 @@
-# Staging Contract (draft)
+# Staging Contract
 
 The layout a dataset must have to be loaded with `just load-data` ([dummy-data.md § Staging Contract](../docs/spec/dummy-data.md#staging-contract)). The generator's GeoPackage (`just gen-data`) is the living example: its layer and column names **are** this contract. The Load (S5a) imports each layer with `ogr2ogr` into a table of the same name in the `staging` schema, then runs `network.load_from_staging()`.
 
-Status: written by S3 (network layers) and S4 (the `customers` layer and the `manifest` table). S5a ships the `staging` schema and may still adjust this draft.
+Status: final for the MVP. Written by S3 (network layers) and S4 (the `customers` layer and the `manifest` table); S5a shipped the `staging` schema (migration `20261220000600_staging_load.sql`, one table per layer below) and the Load rules in [§ How the Load reads it](#how-the-load-reads-it).
 
 ## General rules
 
@@ -104,6 +104,18 @@ The deliberate Validation Report findings of a generated dataset. It is for test
 | `layer` | text | `nodes`, `pipes` or `customers` |
 | `feature` | text | The feature's Asset Code (`nodes`, `pipes`) or Nomor Sambungan (`customers`) |
 | `note` | text | What was seeded |
+
+## How the Load reads it
+
+`just load-data [--replace] <file.gpkg>` empties `staging`, appends each layer above that the file has into its `staging` table (`ogr2ogr -append -preserve_fid -t_srs EPSG:32748`), then calls `network.load_from_staging(source, replace)` in one transaction ([dummy-data.md § Load](../docs/spec/dummy-data.md#load)). Columns the contract does not list are ignored, and a missing layer loads nothing. `staging` keeps the rows after a failed Load, for inspection.
+
+- **Rejections name the row:** the first rule violation aborts the whole Load with its rule code in `DETAIL` and a message starting `staging.<table> fid <fid> (<Asset Code, Nomor Sambungan or code>)`. Rows go in table by table in `fid` order (Golongan Tarif, Zones, Nodes, Pipes, Customers).
+- **Blank is empty:** a text cell that is empty or only spaces counts as NULL.
+- **`golongan_tarif`:** when the file has rows, they replace the whole Golongan Tarif list (the DB is seeded with the Tirta Benteng codes); with no rows, the current list stays.
+- **References:** a `start_node`/`end_node` that names no Node aborts with `ENDPOINT_WITHOUT_NODE`; an empty one takes the Node at that endpoint (within 1 cm), as when digitising in QGIS, so Nodes with an empty Asset Code can still be connected. A Customer `pipe` that is empty or names no Pipe aborts with `CUSTOMER_PIPE_CLASS`. An unknown `golongan_tarif` or `metered_zone` code aborts with `INVALID_VALUE`.
+- **Asset Codes:** kept when they match `XXX-NNNNNN` for their type (a Pipe's prefix is `PIP`, a Node's follows its `node_type`); empty ones are generated past the highest code loaded; any other format aborts with `INVALID_ASSET_CODE`. A duplicate Asset Code aborts with the unique index's error (no rule code), naming the row.
+- **Nomor Sambungan:** empty → `NOMOR_SAMBUNGAN_MISSING`, a duplicate → `NOMOR_SAMBUNGAN_TAKEN` (the second row is named).
+- **Zones** are stored as MultiPolygon: a Polygon is promoted.
 
 ## GeoPackage metadata
 
