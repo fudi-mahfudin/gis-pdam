@@ -16,6 +16,10 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-pdam}
       POSTGRES_USER: ${POSTGRES_USER:-pdam}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
+      # Only used with the LAN bind (compose.db-port.yaml): the LAN allowed in pg_hba.
+      DB_LAN_CIDR: ${DB_LAN_CIDR:-}
+    # No `ports:` here: the db is reachable only from the other services unless the operator
+    # adds compose.db-port.yaml (deploy/OPERATIONS.md § DB access).
     volumes:
       - db-data:/var/lib/postgresql
     healthcheck:
@@ -70,6 +74,32 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
+    logging: *logging
+    restart: unless-stopped
+
+  backup:
+    build:
+      context: ./backup
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER:-pdam}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB:-pdam}
+      TZ: ${TZ:-Asia/Jakarta}
+      BACKUP_TIME: ${BACKUP_TIME:-01:00}
+    volumes:
+      # A host directory, so the operator can copy dumps off the server.
+      - ${BACKUP_DIR:-./backups}:/backups
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python3", "-m", "pdam_ops", "health"]
+      interval: 5m
+      timeout: 10s
+      retries: 1
+      start_period: 10m
+      start_interval: 5s
     logging: *logging
     restart: unless-stopped
 

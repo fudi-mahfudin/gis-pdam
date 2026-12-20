@@ -5,7 +5,7 @@ set -euo pipefail
 compose=$1
 base_url=$2
 
-for service in db api proxy; do
+for service in db api proxy backup; do
     health=$($compose ps --format '{{.Health}}' "$service")
     if [ "$health" != "healthy" ]; then
         echo "FAIL: service $service is '$health', expected healthy" >&2
@@ -18,4 +18,4 @@ if ! grep -q '"db": "ok"' <<<"$body"; then
     echo "FAIL: /healthz body was: $body" >&2
     exit 1
 fi
-echo "ok: db, api and proxy healthy; /healthz $body"
+echo "ok: db, api, proxy and backup healthy; /healthz $body"

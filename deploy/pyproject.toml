@@ -1,0 +1,29 @@
+[project]
+name = "pdam-ops"
+version = "0.1.0"
+description = "The backup/ops tool of the backup service (deploy/backup) and the [ops] test suite"
+requires-python = ">=3.13,<3.14"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "mypy>=1.18",
+    "pytest>=8.4",
+    "ruff>=0.14",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+# The tool runs from deploy/backup in its image (stdlib only); tests import it from there.
+pythonpath = ["backup"]
+testpaths = ["tests/unit"]
+addopts = "--strict-markers"
+
+[tool.mypy]
+strict = true
+warn_unused_ignores = true
+mypy_path = "backup"
+files = ["backup", "tests"]
+explicit_package_bases = true

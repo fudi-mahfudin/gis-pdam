@@ -35,7 +35,7 @@ deploy/      compose files, Caddyfile, db image Dockerfile, backup service, .env
 docs/adr/    ADRs
 docs/spec/   this spec
 GLOSSARY.md  domain language
-justfile     up, down, test, lint, gen-client, dev-seed, gen-data, fetch-data, load-data, restore, upgrade, db-user
+justfile     up, down, test, lint, gen-client, dev-seed, gen-data, fetch-data, load-data, backup, restore, upgrade, db-user
 ```
 
 ## Tooling and versions
@@ -98,10 +98,10 @@ Django Ninja produces a typed OpenAPI document. `web/` uses a client generated f
 
 | Service | Image | Notes |
 |---|---|---|
-| `db` | own, FROM postgis/postgis + PGDG pgRouting | Port not published by default; optional LAN bind via `.env` |
+| `db` | own, FROM postgis/postgis + PGDG pgRouting | Port not published by default; optional LAN bind via `.env` (`DB_BIND`, `DB_LAN_CIDR`). `pg_hba` is regenerated at each start: TCP only with `scram-sha-256`, from loopback, the stack's network and `DB_LAN_CIDR` |
 | `api` | own (uv, gunicorn, GDAL) | Runs `dbmate up` and Django migrations at start |
 | `proxy` | Caddy | TLS: Let's Encrypt or `tls internal` via one `.env` switch; serves `web/` build |
-| `backup` | own (pg_dump + cron/loop) | Nightly `pg_dump -Fc` to a mounted host dir, retention 7/4/12 |
+| `backup` | own (PostgreSQL client tools + a stdlib Python tool, `deploy/backup/`) | Nightly `pg_dump -Fc` plus `pg_dumpall --roles-only` to a mounted host dir, retention 7/4/12, `export_log` purge. The same image runs `just backup`, `restore` and `db-user` |
 
 There is no Martin, Redis or worker in the MVP.
 
@@ -123,10 +123,10 @@ There is no Martin, Redis or worker in the MVP.
 
 - `just up`: start the stack (it creates `deploy/.env` from `.env.example` on first run). `just upgrade`: backup → pull/build → migrate → restart.
 - `just dev-seed` (development and demo only): loads the fixture Zones from `db/fixtures/` and creates the users `admin` and `viewer`. `manage.py ensure_user <username> <role>` creates or resets one user with one role (it creates the first Admin on a new install).
-- `just restore <file>`: restore into an empty DB. An automated test runs backup → restore into a scratch DB and checks row counts and `validation_report()`. The ops doc describes a quarterly manual drill.
-- `just db-user add <username> editor|viewer` / `just db-user drop <username>`: a login role in `network_editor`/`network_viewer` with a random password printed once. The username must equal the Django username.
-- `just load-data --replace` and `just upgrade` take a backup first.
-- App login: Django password validators (minimum 10 characters), django-axes (5 failures → 15 min per user+IP), sessions 8 h idle / 12 h max. No MFA, self-signup or email reset.
+- `just backup`: one backup now, the same as the nightly run. `just restore <file> [database]`: restore into an empty DB (created if missing; a DB with tables is refused). Roles missing on the cluster are recreated from the dump's `.roles.sql` companion, so a restore onto a new volume works. An automated test runs backup → restore into a scratch DB and checks row counts and `validation_report()`. The ops doc describes a quarterly manual drill.
+- `just db-user add <username> editor|viewer` / `just db-user drop <username>`: a login role in `network_editor`/`network_viewer` with a random password printed once. The username must equal the Django username: `add` refuses a name with no Django user, and `drop` removes only such logins.
+- `just load-data --replace` and `just upgrade` take a backup first (`just backup`). `just upgrade` does not touch git: the operator checks out the release first.
+- App login: Django password validators (minimum 10 characters), django-axes (5 failures → 15 min per user+IP, counted from the 5th failure; the client IP is the one Caddy puts in `X-Forwarded-For`; a locked sign-in gets 429), sessions 8 h idle / 12 h max. No MFA, self-signup or email reset.
 - `export_log` is purged after 2 years by a scheduled job in the `backup` service.
 - Logs go to Docker stdout with `json-file` rotation. There is no monitoring stack.
 - The ops doc (`deploy/OPERATIONS.md`) covers install, TLS modes and root-CA install on staff PCs, DB access (LAN bind or SSH tunnel), backups and the off-server copy, restore drill, upgrade, and DB logins.

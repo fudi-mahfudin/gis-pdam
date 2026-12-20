@@ -5,3 +5,4 @@ __pycache__/
 .pytest_cache/
 api/staticfiles/
 deploy/.env
+deploy/backups/

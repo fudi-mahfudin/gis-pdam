@@ -10,3 +10,4 @@ web/test-results
 api/staticfiles
 deploy/.env
 .git
+deploy/backups

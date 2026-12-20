@@ -12,17 +12,17 @@ interface Props {
 }
 
 export function LoginPage({ onSignedIn }: Props) {
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
 
   async function signIn(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     await api.GET("/api/auth/csrf");
-    const { data } = await api.POST("/api/auth/login", {
+    const { data, response } = await api.POST("/api/auth/login", {
       body: { username: field(form, "username"), password: field(form, "password") },
     });
     if (data) onSignedIn(data);
-    else setFailed(true);
+    else setFailure(response.status === 429 ? strings.login.locked : strings.login.failed);
   }
 
   return (
@@ -37,7 +37,7 @@ export function LoginPage({ onSignedIn }: Props) {
           {strings.login.password}
           <input name="password" type="password" autoComplete="current-password" required />
         </label>
-        {failed && <p role="alert">{strings.login.failed}</p>}
+        {failure && <p role="alert">{failure}</p>}
         <button type="submit">{strings.login.submit}</button>
       </form>
     </main>

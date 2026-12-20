@@ -2,8 +2,13 @@
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
-# The dev/production stack (deploy/.env).
-compose := "docker compose --project-directory deploy -f deploy/compose.yaml"
+# The dev/production stack (deploy/.env). PDAM_PROJECT and PDAM_ENV_FILE point the recipes
+# at another stack, as the [ops] tests do with the end-to-end stack.
+project := env("PDAM_PROJECT", "pdam")
+env_file := env("PDAM_ENV_FILE", "deploy/.env")
+# Setting DB_BIND in the env file is the one switch that publishes the db port (LAN bind).
+db_port := `grep -qsE '^DB_BIND=.+' "${PDAM_ENV_FILE:-deploy/.env}" && echo " -f deploy/compose.db-port.yaml" || true`
+compose := "docker compose --project-directory deploy -p " + project + " --env-file " + env_file + " -f deploy/compose.yaml" + db_port
 
 # The db/ and api/ test stack: its own project, test-only env, db port published.
 test_project := env("PDAM_TEST_PROJECT", "pdam-test")
@@ -26,6 +31,30 @@ up:
 down:
     {{compose}} down
 
+# --- operations (deploy/OPERATIONS.md) ---------------------------------------------------------
+
+# Take a backup now into BACKUP_DIR (as the nightly job does, retention included); prints its name.
+backup:
+    {{compose}} run --rm --no-deps backup python3 -m pdam_ops backup
+
+# Restore a dump into an empty database (default: the stack's own, which must be empty).
+restore file database="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    dir=$(cd "$(dirname "{{file}}")" && pwd)
+    name=$(basename "{{file}}")
+    {{compose}} run --rm --no-deps -v "$dir:/restore:ro" backup \
+        python3 -m pdam_ops restore "/restore/$name" {{ if database == "" { "" } else { quote(database) } }}
+
+# Back up, rebuild the images on fresh base images, then restart (the api applies migrations).
+upgrade: backup
+    {{compose}} build --pull
+    {{compose}} up -d --wait
+
+# A DB login for QGIS/DBeaver: `db-user add <username> editor|viewer` or `db-user drop <username>`.
+db-user action username kind="":
+    {{compose}} run --rm --no-deps backup python3 -m pdam_ops db-user {{quote(action)}} {{quote(username)}} {{kind}}
+
 # Load the fixture Zones and the dev users `admin` and `viewer` (password: PDAM_DEV_PASSWORD).
 dev-seed password=env("PDAM_DEV_PASSWORD", "pdam-dev-password"):
     #!/usr/bin/env bash
@@ -35,10 +64,10 @@ dev-seed password=env("PDAM_DEV_PASSWORD", "pdam-dev-password"):
 # --- lint -------------------------------------------------------------------------------------
 
 # Every linter for every layer; zero violations allowed (CODING_STANDARDS.md § Lint).
-lint: lint-repo lint-db lint-api lint-web lint-styles lint-gen
+lint: lint-repo lint-db lint-api lint-web lint-styles lint-deploy lint-gen
 
 lint-repo:
-    python3 scripts/check_file_length.py api db/tests generator scripts
+    python3 scripts/check_file_length.py api db/tests deploy/backup deploy/tests generator scripts
     python3 scripts/check_orm_writes.py api
     cd db && uv run --frozen ruff check ../scripts && uv run --frozen ruff format --check ../scripts
 
@@ -57,6 +86,10 @@ lint-web:
     cd web && pnpm install --frozen-lockfile --silent
     cd web && pnpm run typecheck && pnpm run lint && pnpm run format:check
 
+lint-deploy:
+    cd deploy && uv run --frozen ruff check . && uv run --frozen ruff format --check .
+    cd deploy && uv run --frozen mypy
+
 lint-styles:
     cd web && pnpm exec gl-style-validate ../styles/network.json
 
@@ -66,10 +99,11 @@ lint-gen:
 
 # --- test -------------------------------------------------------------------------------------
 
-# Every suite: db/, api/, web/ units, then end-to-end and the ops check on a full stack.
+# Every suite: db/, api/, web/ and ops units, then end-to-end and the ops checks on a full stack.
 test:
     #!/usr/bin/env bash
     set -euo pipefail
+    just test-ops
     just test-db-api
     just test-gen
     just test-web
@@ -90,19 +124,13 @@ _test-stack:
     {{test_compose}} build api
     {{test_compose}} run --rm --no-deps api sh -c "dbmate --wait up && python manage.py migrate --noinput"
 
+# `[ops]` checks that need no stack (backup retention).
+test-ops:
+    cd deploy && uv run --frozen pytest
+
 # Generator tests; the Karawaci ones skip unless `just fetch-osm` has run (CI never calls Overpass).
 test-gen:
     cd generator && uv run --frozen pytest
-
-# --- data -------------------------------------------------------------------------------------
-
-# Download the pinned OSM extract (snapshot + checksum in generator/pdam_generator/areas.py).
-fetch-osm area="karawaci":
-    cd generator && uv run --frozen python -m pdam_generator.fetch --area {{area}}
-
-# Generate the synthetic network GeoPackage: `just gen-data [--area karawaci] [--seed N]`.
-gen-data *args:
-    cd generator && uv run --frozen python -m pdam_generator {{args}}
 
 # Web unit tests (Vitest).
 test-web:
@@ -113,10 +141,13 @@ test-web:
 test-e2e:
     #!/usr/bin/env bash
     set -euo pipefail
-    trap '{{e2e_compose}} down -v --remove-orphans' EXIT
+    # The backups of this stack go to a directory of their own (parallel stacks never share).
+    export BACKUP_DIR=$(mktemp -d)
+    trap '{{e2e_compose}} run --rm --no-deps backup sh -c "rm -rf /backups/*" || true; {{e2e_compose}} down -v --remove-orphans' EXIT
     {{e2e_compose}} up -d --build --wait
     deploy/tests/check_stack.sh "{{e2e_compose}}" "https://localhost:{{e2e_https_port}}"
     deploy/tests/seed.sh "{{e2e_compose}}" "e2e-password-123"
+    (cd deploy && PDAM_PROJECT="{{e2e_project}}" PDAM_ENV_FILE=deploy/tests/test.env uv run --frozen pytest tests/stack)
     (cd web && pnpm install --frozen-lockfile --silent)
     (cd web && E2E_BASE_URL="https://localhost:{{e2e_https_port}}" E2E_PASSWORD="e2e-password-123" pnpm run e2e)
 
@@ -125,3 +156,13 @@ gen-client:
     {{test_compose}} build api
     {{test_compose}} run --rm --no-deps -T api python manage.py export_openapi_schema --indent 2 --sorted > web/src/api/openapi.json
     cd web && pnpm run gen-client
+
+# --- data -------------------------------------------------------------------------------------
+
+# Download the pinned OSM extract (snapshot + checksum in generator/pdam_generator/areas.py).
+fetch-osm area="karawaci":
+    cd generator && uv run --frozen python -m pdam_generator.fetch --area {{area}}
+
+# Generate the synthetic network GeoPackage: `just gen-data [--area karawaci] [--seed N]`.
+gen-data *args:
+    cd generator && uv run --frozen python -m pdam_generator {{args}}
