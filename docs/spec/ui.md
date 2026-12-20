@@ -77,6 +77,7 @@ Desktop only, minimum 1366×768.
 - One header box. Keys: Nomor Sambungan, Legacy Code, Asset Code, Customer name, Customer address, Zone code/name, Meter Serial. Case-insensitive substring matching, with exact code matches ranked first. Customers of every status are found.
 - A dropdown shows up to 10 matches grouped by type (Customer / Pipe / Node / Zone). Picking one zooms to and selects it (a Zone zooms to its extent). **Enter** opens a **Search results (n)** dock tab (cap 500).
 - Pasting decimal `lat, lon` (e.g. `-6.18, 106.62`) zooms there and drops a temporary marker. DMS and UTM are not supported.
+- *(S13)* The dropdown asks after 250 ms without typing, from 3 characters on (trigram matching needs 3; a 1–2 character query matches most Customers). Enter searches whatever is typed. A pasted position is gone to at once (the paste event), and so is a typed one on Enter; the marker stays until the next search result or position. Picking zooms to the feature's extent (points at z18). The *Search results* tab is replaced by the next Enter. Dock tabs can be closed (×); the last one closed hides the dock.
 
 ## Filters
 

@@ -1621,6 +1621,87 @@
         "title": "Role",
         "type": "string"
       },
+      "SearchFilters": {
+        "properties": {
+          "limit": {
+            "default": 10,
+            "maximum": 500,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "q": {
+            "title": "Q",
+            "type": "string"
+          }
+        },
+        "required": [
+          "q"
+        ],
+        "title": "SearchFilters",
+        "type": "object"
+      },
+      "SearchResult": {
+        "description": "One match: the feature, the search key it matched on, and its bbox to zoom to.",
+        "properties": {
+          "bbox": {
+            "description": "[west, south, east, north] in EPSG:4326",
+            "items": {
+              "type": "number"
+            },
+            "title": "Bbox",
+            "type": "array"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "layer": {
+            "enum": [
+              "customers",
+              "pipes",
+              "nodes",
+              "zones"
+            ],
+            "title": "Layer",
+            "type": "string"
+          },
+          "matched": {
+            "title": "Matched",
+            "type": "string"
+          },
+          "matched_value": {
+            "title": "Matched Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "layer",
+          "id",
+          "code",
+          "label",
+          "matched",
+          "matched_value",
+          "bbox"
+        ],
+        "title": "SearchResult",
+        "type": "object"
+      },
       "Session": {
         "description": "The signed-in user and their role.",
         "properties": {
@@ -2351,6 +2432,60 @@
         "summary": "Run Report",
         "tags": [
           "reports"
+        ]
+      }
+    },
+    "/api/search": {
+      "get": {
+        "description": "Customers, Pipes, Nodes and Zones matching `q`, best first (`network.search()`).\n\n`limit` is 10 for the dropdown by default, at most 500 (the Search results tab).\nRoles: all.",
+        "operationId": "search",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SearchResult"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "Roles": []
+          }
+        ],
+        "summary": "Search",
+        "tags": [
+          "search"
         ]
       }
     },

@@ -6,6 +6,7 @@ import { EditTools } from "./edit/EditTools";
 import type { FilterSpecs } from "./map/filters";
 import type { Report } from "./reports/report";
 import { ReportsDialog, type ZoneOption } from "./reports/ReportsDialog";
+import { SearchBox } from "./search/SearchBox";
 import { strings } from "./strings";
 
 interface Props {
@@ -23,10 +24,12 @@ interface Props {
     tool: Tool | null;
     setTool: (tool: Tool | null) => void;
   };
+  /** The search box's callbacks. */
+  search: Parameters<typeof SearchBox>[0];
 }
 
-/** The header: logo, Reports (all roles), the user and role, sign out (docs/spec/ui.md § Layout). */
-export function Header({ session, onSignedOut, specs, zones, onReport, edit }: Props) {
+/** The header: logo, search box, edit tools (Edit Mode), Reports, Edit Mode, the user (docs/spec/ui.md § Layout). */
+export function Header({ session, onSignedOut, specs, zones, onReport, edit, search }: Props) {
   const [reporting, setReporting] = useState(false);
 
   async function signOut() {
@@ -37,6 +40,7 @@ export function Header({ session, onSignedOut, specs, zones, onReport, edit }: P
   return (
     <header className="header">
       <span className="logo">{strings.appName}</span>
+      <SearchBox {...search} />
       {edit.on && <EditTools tool={edit.tool} onChange={edit.setTool} />}
       <span className="spacer" />
       <button

@@ -9,7 +9,9 @@ import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from urllib.parse import urlencode
 
+from pdam_perf import edits
 from pdam_perf.client import Client
 from pdam_perf.tiles import area_tiles, viewport_tiles
 
@@ -20,6 +22,22 @@ INITIAL_VIEW = (106.615, -6.1825, 13)
 MAP_SIZE = (1366 - 330, 768 - 48)
 # A browser opens about this many requests to the app at once.
 BROWSER_CONNECTIONS = 6
+# What users type into the search box (ui.md § Search): codes, a name, streets and Zones.
+SEARCH_TERMS = [
+    "KRW-03-000123",
+    "VLV-0001",
+    "PIP-00020",
+    "AM8607",
+    "Santoso",
+    "Jalan Anggrek",
+    "Gang Mede",
+    "Cimone",
+    "ZN-05",
+]
+# The search dropdown asks from this many characters on (web/src/search/SearchBox.tsx).
+SEARCH_MIN_CHARS = 3
+# Rows in the search dropdown (ui.md § Search).
+DROPDOWN_ROWS = 10
 
 
 @dataclass(frozen=True)
@@ -97,6 +115,26 @@ def initial_map_load(run: Run) -> list[float]:
     return _each_client(run, work)
 
 
+def keystrokes(term: str) -> list[str]:
+    """Each text the box holds while `term` is typed, from the first one the dropdown sends."""
+    return [term[:n] for n in range(SEARCH_MIN_CHARS, len(term) + 1)]
+
+
+def search_as_you_type(run: Run) -> list[float]:
+    """Every client types every term; each keystroke asks for the dropdown (no debounce, so
+    this is a worst case)."""
+    paths = [
+        "/api/search?" + urlencode({"q": text, "limit": DROPDOWN_ROWS})
+        for term in SEARCH_TERMS
+        for text in keystrokes(term)
+    ]
+
+    def work(client: Client, seed: int) -> list[float]:
+        return [client.timed_get(path) for path in random.Random(seed).sample(paths, len(paths))]
+
+    return _each_client(run, work)
+
+
 # Runs of the report per client: enough for a p95 over 5 clients.
 REPORT_RUNS = 10
 
@@ -108,3 +146,8 @@ def zone_summary(run: Run) -> list[float]:
         return [client.timed_get("/api/reports/zone_summary") for _ in range(REPORT_RUNS)]
 
     return _each_client(run, work)
+
+
+def edit_round_trip(run: Run) -> list[float]:
+    """Place Valve and Draw Pipe into a Pipe, each until its change set has arrived (S7)."""
+    return edits.edits([run.client() for _ in range(run.clients)], run.bbox)

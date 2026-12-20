@@ -58,12 +58,25 @@ def _building_point(building: Polygon) -> Point:
     return centroid if building.contains(centroid) else building.representative_point()
 
 
-class _Frontage:
-    """Frontage points along one road at a time, kept only where a Customer could live."""
+class Ground:
+    """Where a Customer that is not a building site may stand: clear of every building and
+    outside the excluded landuse. Every placement path that is not a building site asks it."""
 
     def __init__(self, extract: Extract) -> None:
         self.buildings = STRtree(extract.buildings)
         self.excluded = STRtree(extract.excluded)
+
+    def open(self, point: Point) -> bool:
+        if len(self.buildings.query(point, predicate="dwithin", distance=BUILDING_CLEARANCE_M)):
+            return False
+        return not len(self.excluded.query(point, predicate="intersects"))
+
+
+class _Frontage:
+    """Frontage points along one road at a time, kept only where a Customer could live."""
+
+    def __init__(self, extract: Extract) -> None:
+        self.ground = Ground(extract)
         self.roads = STRtree([r.line for r in [*extract.roads, *extract.service_roads]])
         self.taken: dict[tuple[int, int], list[Point]] = {}
 
@@ -85,9 +98,7 @@ class _Frontage:
         return True
 
     def fits(self, point: Point) -> bool:
-        if len(self.buildings.query(point, predicate="dwithin", distance=BUILDING_CLEARANCE_M)):
-            return False
-        if len(self.excluded.query(point, predicate="intersects")):
+        if not self.ground.open(point):
             return False
         return not len(self.roads.query(point, predicate="dwithin", distance=ROAD_CLEARANCE_M))
 

@@ -2,8 +2,7 @@ import type { Map as MapLibreMap } from "maplibre-gl";
 import { useState } from "react";
 import type { Session } from "./api/client";
 import { ResultsDock, useDock } from "./dock/ResultsDock";
-import { ToolPanel } from "./edit/ToolPanel";
-import { useEditMode } from "./edit/useEditMode";
+import { EditModePanel, useEditMode } from "./edit/EditMode";
 import { FeatureSection } from "./feature/FeatureSection";
 import { Header } from "./Header";
 import { LayersSection, useShownLayers } from "./map/LayersSection";
@@ -12,14 +11,11 @@ import type { Selection } from "./map/selection";
 import type { Basemap } from "./map/style";
 import { useFilters } from "./map/useFilters";
 import { reportTab, zoneOptions } from "./reports/reportTab";
+import { useSearchResults } from "./search/useSearchResults";
 
 interface Props {
   session: Session;
   onSignedOut: () => void;
-}
-
-function ignore(): void {
-  // A click while drawing belongs to the tool.
 }
 
 /** The main screen: header, left sidebar, the map and the results dock (docs/spec/ui.md § Layout). */
@@ -31,6 +27,7 @@ export function MapScreen({ session, onSignedOut }: Props) {
   const dock = useDock();
   const [map, setMap] = useState<MapLibreMap | null>(null);
   const edit = useEditMode(session.role, map, setSelection);
+  const results = useSearchResults(setSelection, dock.open);
 
   return (
     <div className="screen">
@@ -43,9 +40,10 @@ export function MapScreen({ session, onSignedOut }: Props) {
         onReport={(report) => {
           dock.open(reportTab(report));
         }}
+        search={results.searchBox}
       />
       <aside className="sidebar">
-        {edit.on && <ToolPanel {...edit} onChange={edit.setSettings} />}
+        <EditModePanel edit={edit} />
         <FeatureSection selection={selection} />
         <LayersSection
           shown={shown}
@@ -62,12 +60,10 @@ export function MapScreen({ session, onSignedOut }: Props) {
         shown={shown}
         filters={layerFilters}
         selection={selection}
-        // While a tool draws, its clicks are not selections.
-        onSelect={edit.tool ? ignore : setSelection}
+        onSelect={setSelection}
         onLoad={setMap}
-        rejection={edit.rejection}
-        onDismiss={edit.dismiss}
-        onReload={edit.reload}
+        edit={edit}
+        focus={results.focus}
       />
       <ResultsDock {...dock} />
     </div>

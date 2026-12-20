@@ -1,6 +1,7 @@
 import { Map as MapLibreMap, setWorkerUrl, type FilterSpecification } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { useEffect, useRef } from "react";
+import { useFocus, type MapFocus } from "./focus";
 import { layerVisibility, type LayerGroup } from "./layers";
 import { selectOnClick, showSelection, useSelection } from "./selectOnClick";
 import type { Selection } from "./selection";
@@ -21,6 +22,8 @@ interface Props {
   onSelect: (selection: Selection | null) => void;
   /** The map once its style has loaded (null once it is gone), for Edit Mode. */
   onLoad?: (map: MapLibreMap | null) => void;
+  /** Where to move the map next (a search result or a typed position). */
+  focus: MapFocus | null;
 }
 
 declare global {
@@ -55,9 +58,9 @@ function showView(
 /**
  * The MapLibre map over styles/network.json: the chosen basemap (attribution follows it), the
  * network layers switched on in Layers & legend, and their filters. A click selects the feature
- * under it, and the selection is highlighted.
+ * under it, and the selection is highlighted. A new `focus` moves the map there.
  */
-export function NetworkMap({ basemap, shown, filters, selection, onSelect, onLoad }: Props) {
+export function NetworkMap({ basemap, shown, filters, selection, onSelect, focus, onLoad }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
   const chosen = useRef(basemap);
@@ -65,6 +68,7 @@ export function NetworkMap({ basemap, shown, filters, selection, onSelect, onLoa
   const filtered = useRef(filters);
   const { selected, select } = useSelection(map, selection, onSelect);
   const loaded = useRef(onLoad);
+  useFocus(map, focus);
 
   useEffect(() => {
     if (!container.current) return;

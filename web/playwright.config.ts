@@ -21,7 +21,12 @@ export default defineConfig({
     {
       name: "firefox",
       testMatch: /editing\.spec\.ts/,
-      use: { ...devices["Desktop Firefox"], viewport: { width: 1366, height: 768 } },
+      use: {
+        ...devices["Desktop Firefox"],
+        viewport: { width: 1366, height: 768 },
+        // Headless Firefox blocks WebGL on software rendering; MapLibre needs WebGL2.
+        launchOptions: { firefoxUserPrefs: { "webgl.force-enabled": true } },
+      },
     },
   ],
 });

@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import type { Role } from "../api/client";
 import type { Selection } from "../map/selection";
 import { strings } from "../strings";
-import { DEFAULT_SETTINGS } from "./ToolPanel";
+import { DEFAULT_SETTINGS, ToolPanel } from "./ToolPanel";
 import { useEditing, type ToolSettings } from "./useEditing";
 
 /** Editors and Admins may turn Edit Mode on (US-09); Viewers never see the toggle. */
@@ -34,4 +34,10 @@ export function useEditMode(role: Role, map: MapLibreMap | null, onSelect: (s: S
     notice,
     ...editing,
   };
+}
+
+/** The sidebar's Edit Mode panel (tool hint and settings), shown only while Edit Mode is on. */
+export function EditModePanel({ edit }: { edit: ReturnType<typeof useEditMode> }) {
+  if (!edit.on) return null;
+  return <ToolPanel {...edit} onChange={edit.setSettings} />;
 }
