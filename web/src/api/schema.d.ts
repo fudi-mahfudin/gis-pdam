@@ -86,6 +86,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/coded-values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Coded Values
+         * @description Every coded-value domain with its values in spec order (`network.coded_values`).
+         *
+         *     Roles: all.
+         */
+        get: operations["getCodedValues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/customers/{feature_id}": {
         parameters: {
             query?: never;
@@ -129,6 +151,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/nodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Nodes
+         * @description The Nodes in `bbox` (west,south,east,north) for the snapping index. Roles: editor, admin.
+         */
+        get: operations["listNodes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/nodes/{feature_id}": {
         parameters: {
             query?: never;
@@ -149,6 +191,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/pipes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Pipes
+         * @description The Pipes in `bbox` (west,south,east,north) for the snapping index. Roles: editor, admin.
+         */
+        get: operations["listPipes"];
+        put?: never;
+        /**
+         * Create Pipe
+         * @description Draw a Pipe. An end on a Pipe splits it at a tee Junction; a free end gets a Junction.
+         *
+         *     Returns the change set, or 422/409 with the rule code. Roles: editor, admin.
+         */
+        post: operations["createPipe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/pipes/{feature_id}": {
         parameters: {
             query?: never;
@@ -163,6 +231,28 @@ export interface paths {
         get: operations["getPipe"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pipes/{pipe_id}/insert-node": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Insert Node
+         * @description Place a Valve, Junction, Bulk Meter or Pump on a Pipe; `db/` splits the Pipe there.
+         *
+         *     Returns the change set, or 422/409 with the rule code. Roles: editor, admin.
+         */
+        post: operations["insertNode"];
         delete?: never;
         options?: never;
         head?: never;
@@ -213,6 +303,30 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Bbox */
+        Bbox: {
+            /** Bbox */
+            bbox: string;
+        };
+        /**
+         * ChangeSet
+         * @description What a write changed, per layer, with each feature's new version.
+         */
+        ChangeSet: {
+            created: components["schemas"]["ChangedFeatures"];
+            deleted: components["schemas"]["DeletedIds"];
+            feature: components["schemas"]["Subject"];
+            updated: components["schemas"]["ChangedFeatures"];
+        };
+        /** ChangedFeatures */
+        ChangedFeatures: {
+            /** Customers */
+            customers: components["schemas"]["CustomerFeature"][];
+            /** Nodes */
+            nodes: components["schemas"]["NodeFeature"][];
+            /** Pipes */
+            pipes: components["schemas"]["PipeFeature"][];
+        };
         /** Credentials */
         Credentials: {
             /** Password */
@@ -258,6 +372,39 @@ export interface components {
             /** Version */
             version: number;
             zone: components["schemas"]["ZoneRef"] | null;
+        };
+        /** CustomerFeature */
+        CustomerFeature: {
+            /** Geometry */
+            geometry: {
+                [key: string]: unknown;
+            };
+            /** Id */
+            id: number;
+            properties: components["schemas"]["CustomerProperties"];
+            /**
+             * Type
+             * @constant
+             */
+            type: "Feature";
+        };
+        /** CustomerProperties */
+        CustomerProperties: {
+            /** Id */
+            id: number;
+            /** Pipe Id */
+            pipe_id: number;
+            /** Version */
+            version: number;
+        };
+        /** DeletedIds */
+        DeletedIds: {
+            /** Customers */
+            customers: number[];
+            /** Nodes */
+            nodes: number[];
+            /** Pipes */
+            pipes: number[];
         };
         /**
          * FieldChange
@@ -335,11 +482,86 @@ export interface components {
             operation: string;
         };
         /**
+         * InlineNodeType
+         * @description The node types the web places on a Pipe (ui.md § Place Node on Pipe).
+         * @enum {string}
+         */
+        InlineNodeType: "Junction" | "Valve" | "Bulk Meter" | "Pump";
+        /**
+         * InsertNode
+         * @description Place `node` on the Pipe at `point` ([lon, lat]); `version` is the Pipe's as seen.
+         */
+        InsertNode: {
+            node: components["schemas"]["NewNode"];
+            /** Point */
+            point: [
+                number,
+                number
+            ];
+            /** Version */
+            version: number;
+        };
+        /**
          * Layer
          * @description A layer whose features can be selected.
          * @enum {string}
          */
         Layer: "pipes" | "nodes" | "customers" | "zones";
+        /** LineString */
+        LineString: {
+            /** Coordinates */
+            coordinates: [
+                number,
+                number
+            ][];
+            /**
+             * Type
+             * @constant
+             */
+            type: "LineString";
+        };
+        /**
+         * NewNode
+         * @description A placed Node's attributes; the Valve ones are required on a Valve (schema.md).
+         */
+        NewNode: {
+            /** Asset Status */
+            asset_status: string;
+            /** Capacity Lps */
+            capacity_lps?: number | null;
+            /** Diameter Mm */
+            diameter_mm?: number | null;
+            /** Head M */
+            head_m?: number | null;
+            /** Installation Year */
+            installation_year?: number | null;
+            node_type: components["schemas"]["InlineNodeType"];
+            /** Normal Position */
+            normal_position?: string | null;
+            /** Operable */
+            operable?: boolean | null;
+            /** Serial */
+            serial?: string | null;
+            /** Valve Kind */
+            valve_kind?: string | null;
+        };
+        /** NewPipe */
+        NewPipe: {
+            attributes: components["schemas"]["PipeAttributes"];
+            end: components["schemas"]["PipeEnd"];
+            geometry: components["schemas"]["LineString"];
+            start: components["schemas"]["PipeEnd"];
+        };
+        /** NodeCollection */
+        NodeCollection: {
+            /** Features */
+            features: components["schemas"]["NodeFeature"][];
+            /**
+             * Type
+             * @constant
+             */
+            type: "FeatureCollection";
+        };
         /**
          * NodeDetail
          * @description A Node; only its type's own attributes are set. Derived: connected_pipes, zone.
@@ -390,6 +612,37 @@ export interface components {
             version: number;
             zone: components["schemas"]["ZoneRef"] | null;
         };
+        /** NodeFeature */
+        NodeFeature: {
+            /** Geometry */
+            geometry: {
+                [key: string]: unknown;
+            };
+            /** Id */
+            id: number;
+            properties: components["schemas"]["NodeProperties"];
+            /**
+             * Type
+             * @constant
+             */
+            type: "Feature";
+        };
+        /**
+         * NodeProperties
+         * @description `full`: the Node has the most Pipes its type takes (rule 3), so nothing snaps to it.
+         */
+        NodeProperties: {
+            /** Asset Code */
+            asset_code: string;
+            /** Full */
+            full: boolean;
+            /** Id */
+            id: number;
+            /** Node Type */
+            node_type: string;
+            /** Version */
+            version: number;
+        };
         /** NodeRef */
         NodeRef: {
             /** Asset Code */
@@ -400,6 +653,38 @@ export interface components {
             node_type: string;
         };
         OptionValue: boolean | number | string;
+        /**
+         * PipeAttributes
+         * @description A new Pipe's attributes. Distribution Order only (and always) for Distribution Pipes.
+         */
+        PipeAttributes: {
+            /** Asset Status */
+            asset_status: string;
+            /** Distribution Order */
+            distribution_order?: string | null;
+            /** Installation Year */
+            installation_year?: number | null;
+            /** Legacy Code */
+            legacy_code?: string | null;
+            /** Material */
+            material: string;
+            /** Nominal Diameter Mm */
+            nominal_diameter_mm: number;
+            /** Notes */
+            notes?: string | null;
+            /** Pipe Class */
+            pipe_class: string;
+        };
+        /** PipeCollection */
+        PipeCollection: {
+            /** Features */
+            features: components["schemas"]["PipeFeature"][];
+            /**
+             * Type
+             * @constant
+             */
+            type: "FeatureCollection";
+        };
         /**
          * PipeDetail
          * @description A Pipe. Derived: length_m, start_node, end_node, customer_count, zone.
@@ -439,6 +724,49 @@ export interface components {
             version: number;
             zone: components["schemas"]["ZoneRef"] | null;
         };
+        /**
+         * PipeEnd
+         * @description Where a drawn Pipe ends: on a Node (`node_id`), on a Pipe (`pipe_id` and the `version`
+         *     the client saw: it is split there at a tee Junction), or free (neither: a Junction is made).
+         */
+        PipeEnd: {
+            /** Node Id */
+            node_id?: number | null;
+            /** Pipe Id */
+            pipe_id?: number | null;
+            /** Version */
+            version?: number | null;
+        };
+        /** PipeFeature */
+        PipeFeature: {
+            /** Geometry */
+            geometry: {
+                [key: string]: unknown;
+            };
+            /** Id */
+            id: number;
+            properties: components["schemas"]["PipeProperties"];
+            /**
+             * Type
+             * @constant
+             */
+            type: "Feature";
+        };
+        /** PipeProperties */
+        PipeProperties: {
+            /** Asset Code */
+            asset_code: string;
+            /** End Node Id */
+            end_node_id: number;
+            /** Id */
+            id: number;
+            /** Pipe Class */
+            pipe_class: string;
+            /** Start Node Id */
+            start_node_id: number;
+            /** Version */
+            version: number;
+        };
         /** PipeRef */
         PipeRef: {
             /** Asset Code */
@@ -447,6 +775,18 @@ export interface components {
             id: number;
             /** Pipe Class */
             pipe_class: string;
+        };
+        /**
+         * RejectionBody
+         * @description A rejected write: its rule code, a plain message and the features it is about.
+         */
+        RejectionBody: {
+            /** Feature Ids */
+            feature_ids: number[];
+            /** Message */
+            message: string;
+            /** Rule */
+            rule: string;
         };
         /**
          * Role
@@ -462,6 +802,19 @@ export interface components {
             role: components["schemas"]["Role"];
             /** Username */
             username: string;
+        };
+        /**
+         * Subject
+         * @description The feature a write was about; the editor selects it.
+         */
+        Subject: {
+            /** Id */
+            id: number;
+            /**
+             * Layer
+             * @enum {string}
+             */
+            layer: "pipes" | "nodes" | "customers";
         };
         /**
          * ZoneDetail
@@ -581,6 +934,28 @@ export interface operations {
             };
         };
     };
+    getCodedValues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string[];
+                    };
+                };
+            };
+        };
+    };
     getCustomer: {
         parameters: {
             query?: never;
@@ -625,6 +1000,28 @@ export interface operations {
             };
         };
     };
+    listNodes: {
+        parameters: {
+            query: {
+                bbox: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NodeCollection"];
+                };
+            };
+        };
+    };
     getNode: {
         parameters: {
             query?: never;
@@ -647,6 +1044,70 @@ export interface operations {
             };
         };
     };
+    listPipes: {
+        parameters: {
+            query: {
+                bbox: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipeCollection"];
+                };
+            };
+        };
+    };
+    createPipe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPipe"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeSet"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RejectionBody"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RejectionBody"];
+                };
+            };
+        };
+    };
     getPipe: {
         parameters: {
             query?: never;
@@ -665,6 +1126,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PipeDetail"];
+                };
+            };
+        };
+    };
+    insertNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pipe_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InsertNode"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeSet"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RejectionBody"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RejectionBody"];
                 };
             };
         };
