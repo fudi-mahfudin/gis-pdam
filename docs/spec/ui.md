@@ -91,6 +91,7 @@ A fixed field set per layer (no expression builder). Fields combine with AND, an
 - One JSON **filter spec** per layer (field → values or `{min, max}`). For display it becomes a MapLibre filter expression, so filtering is instant with no tile refetch. Export and reports send the same spec to the server.
 - Filtered-out features are hidden. A filtered layer shows a "filtered" badge in the legend and a **Reset** button.
 - Filters persist in localStorage, not in the URL.
+- *(S14)* Nodes have one Filter section per node type (the "Other Nodes" layer draws each type under its own filter). A filter section's "filtered" badge and **Reset** sit on its collapsed header. Field keys and values are those of [schema.md § Other `db/` functions](schema.md#other-db-functions) (`network.<layer>_filtered`); the Zone is chosen by code.
 
 ## Reports
 

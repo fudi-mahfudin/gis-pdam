@@ -5,6 +5,7 @@ from ninja import NinjaAPI
 from accounts.api import router as auth_router
 from accounts.auth import Roles, require_role
 from accounts.roles import ALL_ROLES
+from endpoints.filters import router as filters_router
 
 api = NinjaAPI(
     title="PDAM Web GIS API",
@@ -14,3 +15,4 @@ api = NinjaAPI(
     docs_decorator=require_role(*ALL_ROLES),
 )
 api.add_router("/auth", auth_router)
+api.add_router("/filters", filters_router)

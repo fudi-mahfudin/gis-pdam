@@ -1,4 +1,4 @@
-import { Map as MapLibreMap, setWorkerUrl } from "maplibre-gl";
+import { Map as MapLibreMap, setWorkerUrl, type FilterSpecification } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { useEffect, useRef } from "react";
 import { layerVisibility, type LayerGroup } from "./layers";
@@ -8,9 +8,20 @@ import { basemapVisibility, networkStyle, type Basemap } from "./style";
 // copy Vite emits.
 setWorkerUrl(workerUrl);
 
+/** The style layer filters to apply (`styleLayerFilters`), by style layer id. */
+export type LayerFilters = Record<string, FilterSpecification | undefined>;
+
 interface Props {
   basemap: Basemap;
   shown: ReadonlySet<LayerGroup>;
+  filters: LayerFilters;
+}
+
+declare global {
+  interface Window {
+    /** The live map, for the end-to-end tests to query what it renders. */
+    pdamMap?: MapLibreMap;
+  }
 }
 
 function setVisibility(map: MapLibreMap, visibility: Record<string, "visible" | "none">): void {
@@ -19,15 +30,21 @@ function setVisibility(map: MapLibreMap, visibility: Record<string, "visible" | 
   }
 }
 
+function setFilters(map: MapLibreMap, filters: LayerFilters): void {
+  // setFilter re-evaluates the loaded tiles; it never refetches them (ui.md § Filters).
+  for (const [layer, filter] of Object.entries(filters)) map.setFilter(layer, filter ?? null);
+}
+
 /**
- * The MapLibre map over styles/network.json: the chosen basemap (attribution follows it) and the
- * network layers switched on in Layers & legend.
+ * The MapLibre map over styles/network.json: the chosen basemap (attribution follows it), the
+ * network layers switched on in Layers & legend, and their filters.
  */
-export function NetworkMap({ basemap, shown }: Props) {
+export function NetworkMap({ basemap, shown, filters }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
   const chosen = useRef(basemap);
   const layers = useRef(shown);
+  const filtered = useRef(filters);
 
   useEffect(() => {
     if (!container.current) return;
@@ -39,9 +56,12 @@ export function NetworkMap({ basemap, shown }: Props) {
       map.current = instance;
       setVisibility(instance, basemapVisibility(chosen.current));
       setVisibility(instance, layerVisibility(layers.current));
+      setFilters(instance, filtered.current);
+      window.pdamMap = instance;
     });
     return () => {
       map.current = null;
+      delete window.pdamMap;
       instance.remove();
     };
   }, []);
@@ -55,6 +75,11 @@ export function NetworkMap({ basemap, shown }: Props) {
     layers.current = shown;
     if (map.current) setVisibility(map.current, layerVisibility(shown));
   }, [shown]);
+
+  useEffect(() => {
+    filtered.current = filters;
+    if (map.current) setFilters(map.current, filters);
+  }, [filters]);
 
   return <div ref={container} className="map" data-testid="map" />;
 }

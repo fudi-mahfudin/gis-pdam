@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { api, type Session } from "./api/client";
 import { BasemapPicker } from "./map/BasemapPicker";
+import { LayerFilters } from "./map/LayerFilters";
 import { LAYER_GROUPS, type LayerGroup } from "./map/layers";
 import { LayersLegend } from "./map/LayersLegend";
 import { NetworkMap } from "./map/NetworkMap";
 import type { Basemap } from "./map/style";
+import { useFilters } from "./map/useFilters";
 import { strings } from "./strings";
 
 interface Props {
@@ -16,6 +18,7 @@ interface Props {
 export function MapScreen({ session, onSignedOut }: Props) {
   const [basemap, setBasemap] = useState<Basemap>("osm");
   const [shown, setShown] = useState<ReadonlySet<LayerGroup>>(() => new Set(LAYER_GROUPS));
+  const { catalogue, specs, setSpec, layerFilters } = useFilters();
 
   function toggle(group: LayerGroup) {
     setShown((current) => {
@@ -46,10 +49,11 @@ export function MapScreen({ session, onSignedOut }: Props) {
         <section aria-label={strings.layers.title}>
           <h2>{strings.layers.title}</h2>
           <LayersLegend shown={shown} onToggle={toggle} />
+          {catalogue && <LayerFilters catalogue={catalogue} specs={specs} onChange={setSpec} />}
           <BasemapPicker value={basemap} onChange={setBasemap} />
         </section>
       </aside>
-      <NetworkMap basemap={basemap} shown={shown} />
+      <NetworkMap basemap={basemap} shown={shown} filters={layerFilters} />
     </div>
   );
 }

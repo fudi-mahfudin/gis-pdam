@@ -86,6 +86,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/filters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Filter Fields
+         * @description The filter fields of every filter layer, from `network.filter_options()`.
+         *
+         *     Keys are the filter layers (pipes, valves, junctions, hydrants, bulk_meters, pumps,
+         *     reservoirs, sources, customers), each with its fields in display order. Roles: all.
+         */
+        get: operations["endpoints_filters_filter_fields"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -97,6 +120,32 @@ export interface components {
             /** Username */
             username: string;
         };
+        /**
+         * FilterField
+         * @description A filter field: a list of values (OR) or an inclusive {min, max} range.
+         */
+        FilterField: {
+            /** Field */
+            field: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "values" | "range";
+            /** Options */
+            options: components["schemas"]["FilterOption"][];
+            /** Property */
+            property: string;
+        };
+        /**
+         * FilterOption
+         * @description One option: `value` as a filter spec holds it, `code` as the tile property carries it.
+         */
+        FilterOption: {
+            code: components["schemas"]["OptionValue"];
+            value: components["schemas"]["OptionValue"];
+        };
+        OptionValue: boolean | number | string;
         /**
          * Role
          * @description A role is the name of the Django group that grants it. Ordered from most to least.
@@ -197,6 +246,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Session"];
+                };
+            };
+        };
+    };
+    endpoints_filters_filter_fields: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: components["schemas"]["FilterField"][];
+                    };
                 };
             };
         };

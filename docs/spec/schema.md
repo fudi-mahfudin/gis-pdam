@@ -102,6 +102,7 @@ Each rejection raises an exception with the code in `DETAIL`. `api/` returns HTT
 | `INVALID_ASSET_CODE` | 12 | A loaded Asset Code does not match `XXX-NNNNNN` for its type |
 | `ASSET_CODE_TAKEN` | 12 | A Load file repeats an Asset Code |
 | `NETWORK_NOT_EMPTY` | Load | A Load without `--replace` into a network that has Zones, Nodes, Pipes or Customers |
+| `INVALID_FILTER` | Filters (S14) | A filter spec that is not a JSON object, names a field the layer lacks, or gives a field the wrong shape (a list for a values field, `{min, max}` numbers for a range) |
 
 The implementing slice may add codes. It adds each one to this table along with its test.
 
@@ -140,7 +141,8 @@ The implementing slice may add codes. It adds each one to this table along with 
 | `network.tile_<layer>(z, x, y)` | `STABLE` MVT per layer, zoom-gated, filter fields as properties |
 | `network.pipe_zone_id(geom)`, `network.point_zone_id(geom)` | The derived Zone of a Pipe (most of its length) or of a Node/Customer; NULL outside every Zone |
 | `network.search(q, limit)` | pg_trgm case-insensitive substring over the search keys (see [ui.md § Search](ui.md#search)); exact code matches rank first |
-| `network.<layer>_filtered(spec jsonb)` | One per layer; the only place a filter spec becomes SQL. Used by Export and reports |
+| `network.<layer>_filtered(spec jsonb)` | One per layer; the only place a filter spec becomes SQL. Used by Export and reports. *(S14)* Layers: `pipes`, `customers`, and one per node type (`valves`, `junctions`, `hydrants`, `bulk_meters`, `pumps`, `reservoirs`, `sources`); each returns `SETOF` its table's rows. The spec is `{field: [values…] \| {min, max}}`; values are the coded values, the Golongan Tarif code, the Zone code (of the derived Zone) or `true`/`false` (Operable). A feature with no value for a constrained field fails it; a value with no match matches nothing. Unknown fields or wrong shapes raise `INVALID_FILTER` |
+| `network.filter_options()` | *(S14)* The fixed filter fields per layer (`network.filter_fields`): `{layer: [{field, kind values\|range, property, options [{value, code}]}]}`. `property` and `code` are what the tiles carry, so a client turns a spec into a MapLibre filter without knowing the mapping |
 | `network.report_pipe_length(group_by text[], filters jsonb, zone_id)` and siblings | The four reports, `STABLE` |
 | `network.validation_report()` | Returns `{check_code, severity, feature, message}` for the 8 checks below |
 | `network.move_customers_to_nearest(pipe_id)` | One transaction; 50 m limit (`NO_PIPE_NEARBY`) |
