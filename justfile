@@ -35,7 +35,7 @@ dev-seed password=env("PDAM_DEV_PASSWORD", "pdam-dev-password"):
 # --- lint -------------------------------------------------------------------------------------
 
 # Every linter for every layer; zero violations allowed (CODING_STANDARDS.md § Lint).
-lint: lint-repo lint-db lint-api lint-web lint-styles
+lint: lint-repo lint-db lint-api lint-web lint-styles lint-gen
 
 lint-repo:
     python3 scripts/check_file_length.py api db/tests generator scripts
@@ -60,6 +60,10 @@ lint-web:
 lint-styles:
     cd web && pnpm exec gl-style-validate ../styles/network.json
 
+lint-gen:
+    cd generator && uv run --frozen ruff check . && uv run --frozen ruff format --check .
+    cd generator && uv run --frozen mypy
+
 # --- test -------------------------------------------------------------------------------------
 
 # Every suite: db/, api/, web/ units, then end-to-end and the ops check on a full stack.
@@ -67,6 +71,7 @@ test:
     #!/usr/bin/env bash
     set -euo pipefail
     just test-db-api
+    just test-gen
     just test-web
     just test-e2e
 
@@ -84,6 +89,20 @@ _test-stack:
     {{test_compose}} up -d --build --wait db
     {{test_compose}} build api
     {{test_compose}} run --rm --no-deps api sh -c "dbmate --wait up && python manage.py migrate --noinput"
+
+# Generator tests; the Karawaci ones skip unless `just fetch-osm` has run (CI never calls Overpass).
+test-gen:
+    cd generator && uv run --frozen pytest
+
+# --- data -------------------------------------------------------------------------------------
+
+# Download the pinned OSM extract (snapshot + checksum in generator/pdam_generator/areas.py).
+fetch-osm area="karawaci":
+    cd generator && uv run --frozen python -m pdam_generator.fetch --area {{area}}
+
+# Generate the synthetic network GeoPackage: `just gen-data [--area karawaci] [--seed N]`.
+gen-data *args:
+    cd generator && uv run --frozen python -m pdam_generator {{args}}
 
 # Web unit tests (Vitest).
 test-web:

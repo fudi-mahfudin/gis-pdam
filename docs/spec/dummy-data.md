@@ -15,7 +15,7 @@ Domain facts used: Permen PU 18/2007 pipe classes; Tirta Benteng tariff codes (P
 ## Generator
 
 - `generator/`, Python, run as `just gen-data [--area karawaci|kota-tangerang] [--seed N]`. It has a fixed default seed: the same seed and the same OSM snapshot give byte-identical output (tested by checksum).
-- **Input:** a pinned OSM extract of the area. Raw OSM is not committed (ODbL). A fetch script with the snapshot timestamp and checksum is committed. Overpass mirrors are flaky; `maps.mail.ru/osm/tools/overpass` worked on 2026-12-20.
+- **Input:** a pinned OSM extract of the area. Raw OSM is not committed (ODbL). A fetch script with the snapshot timestamp and checksum is committed (`just fetch-osm`, `generator/pdam_generator/fetch.py`): it queries Overpass with `date:` set to the snapshot, keeps only the elements, sorts them and checks the SHA-256 of that normalised JSON, so server timestamps do not break the checksum. Overpass mirrors are flaky; `maps.mail.ru/osm/tools/overpass` worked on 2026-12-20, and other mirrors can return different data for the same query.
 - **Output:** one GeoPackage in **EPSG:32748**, one layer per staging table (see the Staging Contract). It also carries a `manifest` table listing the deliberate validation findings, and the ODbL attribution.
 - **Distribution:** the Karawaci GeoPackage is published as a GitHub Release asset. Its checksum is committed, and `just fetch-data` downloads and verifies it. The city-scale output is never committed or published and has no manifest.
 - **Scale:** Customers per Zone is a parameter. `--area kota-tangerang` runs over all 13 kecamatan and must finish in reasonable time at 200k Customers. The road-frontage fallback covers the missing buildings.
@@ -27,7 +27,8 @@ Domain facts used: Permen PU 18/2007 pipe classes; Tirta Benteng tariff codes (P
 ### Pipes
 
 - Routed on OSM road centrelines for trunk, primary, secondary, tertiary, residential and living_street. `service` roads are skipped. One Pipe chain per road, with no parallel mains on wide roads. All road loops are kept.
-- Pipes are split at road intersections (tee → Junction) and wherever a Node is placed.
+- Pipes are split at road intersections (tee → Junction) and wherever a Node is placed. Roads that cross with no shared OSM node (bridges) are joined at a Junction too, so the data has no crossings without a Node besides the deliberate ones (S4).
+- Roads are clipped 0.5 m inside the outer Zone boundary, so every road-end Node lies in a Zone. Road islands not connected to the main network are dropped (they could never be supplied).
 
 | OSM highway | Pipe Class / Distribution Order | Nominal Diameter (mm) |
 |---|---|---|
@@ -43,8 +44,8 @@ Domain facts used: Permen PU 18/2007 pipe classes; Tirta Benteng tariff codes (P
 ### Source, Reservoir, Pumps
 
 - Source: IPA Sitanala (500 l/s) at its approximate real location just north of the kecamatan, outside every Zone.
-- A Transmission Pipe runs to **one ground Reservoir** on the northern edge.
-- Pumps: one right after the Reservoir at the start of the Primary mains, and one booster on a Primary main toward the south. Capacities and heads are plausible fixed values.
+- A Transmission Pipe runs to **one ground Reservoir** on the northern edge. The Reservoir sits 30 m off the Primary main nearest the Source, and a Bulk Meter with no Metered Zone sits on the Transmission Pipe 1 m inside the Zone it enters.
+- Pumps: one right after the Reservoir at the start of the Primary mains, and one booster on a Primary main toward the south. Capacities and heads are plausible fixed values. The Reservoir main runs Reservoir → Pump → Check Valve → the Bulk Meter metering the Reservoir's own Zone → the Primary main.
 
 ### Valves
 
@@ -52,10 +53,12 @@ Domain facts used: Permen PU 18/2007 pipe classes; Tirta Benteng tariff codes (P
 - **Other:** Air Release every ~1 km on Primary mains; Washout on ~30% of Tertiary/Pelayanan dead ends; a Check Valve at each Pump; one PRV on a Primary main far from the Reservoir.
 - **Inoperable:** ~5% of isolating Valves.
 - **Zone boundaries (DMA behaviour):** every Pipe crossing a Zone boundary gets a Valve with Normal Position = Closed, except at 1–2 inflow points per Zone, taken from the shortest paths from the Reservoir. Each inflow point gets a **Bulk Meter** with that Zone as its Metered Zone. Every Zone must stay reachable from the Source.
+  - The boundary Node sits on the Pipe ~1 m (at most 1.5 m) inside one of the two Zones, so its own Zone is unambiguous. A road that clips a boundary corner by less than 3 m does not count as a crossing.
+  - Kelurahan boundaries often run along roads, so a Zone's roads can fall into several pieces that touch only other Zones (about 160 pieces in Karawaci, most under 100 m). Each piece needs one open crossing, or its Pipes would be unsupplied (validation check 5). Inflows are opened outward from the Reservoir, nearest first: the first entry into a Zone, and a second one into another piece of at least 300 m, get the Zone's metered Bulk Meters. Every other open crossing gets a **Bulk Meter with no Metered Zone** (about 115 in Karawaci). So no In Service Pipe is unsupplied and no Pipe links two Zones without a Closed Valve or Bulk Meter.
 
 ### Hydrants
 
-About every 300 m along Primary, Secondary and Tertiary Pipes. Each one sits at the end of its own stub Pipe (2–3 m, 75 mm, Distribution / Pelayanan), which leaves a new Junction on the Pipe it branches from.
+About every 300 m along Primary, Secondary and Tertiary Pipes. Each one sits at the end of its own stub Pipe (2–3 m, 75 mm, Distribution / Pelayanan), which leaves a new Junction on the Pipe it branches from. A Hydrant is skipped where its stub would leave the Zone or cross another Pipe. The stub tee gets no isolating Valves (the tee rule applies to road tees).
 
 ### Customers
 
@@ -75,7 +78,7 @@ About every 300 m along Primary, Secondary and Tertiary Pipes. Each one sits at 
 
 ### Asset Status mix and deliberate findings
 
-- ~2% of Pipes are Planned (extensions). ~1% are Abandoned: old ACP pipes, each replaced by a new In Service Pipe. All of these still satisfy the Customer/Pipe status rules.
+- ~2% of Pipes are Planned (extensions): the last Pipe before a Tertiary/Pelayanan dead end, with its dead-end Junction also Planned and no Installation Year. ~1% are Abandoned: old ACP pipes (1985–1995), each replaced by a new In Service Pipe between the same two Junctions; the old Pipe lies 1.5 m beside it. All of these still satisfy the Customer/Pipe status rules.
 - The whole dataset **must pass every DB integrity rule**. A failure means the generator is wrong.
 - **10–20 Validation Report findings** are seeded on purpose and listed in the `manifest` (check code + feature Asset Code/Nomor Sambungan). Examples: a Service Pipe tapped directly off the Transmission Pipe; features outside every Zone; crossing Pipes without a Node. A test proves `validation_report()` finds every manifest entry.
 
