@@ -12,3 +12,5 @@ services:
       - ../api:/app/api
       - ../db:/app/db
       - ../web/src/api:/app/web/src/api
+      # The spec, read-only, for the api test that rule codes match its catalogue.
+      - ../docs/spec:/app/docs/spec:ro
