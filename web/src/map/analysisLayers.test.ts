@@ -9,6 +9,8 @@ describe("analysisFilters", () => {
       valves: [1],
       failedValves: [3],
       customers: [7],
+      tracePipes: [20],
+      traceNodes: [2],
     });
 
     expect(filters["analysis-isolated-pipes"]).toEqual(["in", ["id"], ["literal", [10, 11]]]);
@@ -16,6 +18,18 @@ describe("analysisFilters", () => {
     expect(filters["analysis-valves"]).toEqual(["in", ["id"], ["literal", [1]]]);
     expect(filters["analysis-failed-valves"]).toEqual(["in", ["id"], ["literal", [3]]]);
     expect(filters["analysis-customers"]).toEqual(["in", ["id"], ["literal", [7]]]);
+    expect(filters["analysis-trace-pipes"]).toEqual(["in", ["id"], ["literal", [20]]]);
+    expect(filters["analysis-trace-nodes"]).toEqual(["in", ["id"], ["literal", [2]]]);
+  });
+
+  it("draws a trace green", () => {
+    const green = analysisLayers().filter(({ id }) => id.startsWith("analysis-trace-"));
+
+    expect(green.map(({ id }) => id).sort()).toEqual([
+      "analysis-trace-nodes",
+      "analysis-trace-pipes",
+    ]);
+    for (const layer of green) expect(JSON.stringify(layer.paint)).toContain("#00c853");
   });
 
   it("draws nothing without a result", () => {

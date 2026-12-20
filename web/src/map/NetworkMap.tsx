@@ -1,7 +1,7 @@
 import { Map as MapLibreMap, setWorkerUrl, type FilterSpecification } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { useEffect, useRef, type RefObject } from "react";
-import type { IsolationHighlight } from "../analysis/isolation";
+import type { AnalysisHighlight } from "../analysis/highlight";
 import { analysisFilters, analysisLayers } from "./analysisLayers";
 import { useFocus, type MapFocus } from "./focus";
 import { layerVisibility, type LayerGroup } from "./layers";
@@ -24,8 +24,8 @@ interface Props {
   onSelect: (selection: Selection | null) => void;
   /** Where to move the map next (a search result or a typed position). */
   focus: MapFocus | null;
-  /** The analysis result to draw (isolation highlights), or null. */
-  highlight: IsolationHighlight | null;
+  /** The analysis result to draw (isolation or trace highlights), or null. */
+  highlight: AnalysisHighlight | null;
   /** Where to move the map for an analysis dock row. */
   analysisFocus: MapFocus | null;
   /** The map once its style has loaded (null once it is gone), for Edit Mode. */
@@ -56,7 +56,7 @@ const setBasemap = (map: MapLibreMap, basemap: Basemap) => {
 const setLayers = (map: MapLibreMap, shown: ReadonlySet<LayerGroup>) => {
   setVisibility(map, layerVisibility(shown));
 };
-const setHighlight = (map: MapLibreMap, highlight: IsolationHighlight | null) => {
+const setHighlight = (map: MapLibreMap, highlight: AnalysisHighlight | null) => {
   setFilters(map, analysisFilters(highlight));
 };
 

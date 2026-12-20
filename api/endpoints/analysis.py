@@ -1,10 +1,11 @@
-"""Valve Isolation (S10, US-19/20): `network.isolate()` behind POST /api/analysis/isolation.
+"""Valve Isolation (S10, US-19/20) and trace (S11, US-21): `network.isolate()` behind
+POST /api/analysis/isolation and `network.trace()` behind POST /api/analysis/trace.
 
 The analysis itself lives in `db/` (ADR 0003); this module checks roles and serialises.
 """
 
 import json
-from typing import Any
+from typing import Any, Literal
 
 from django.db import connection, transaction
 from django.http import HttpRequest
@@ -90,6 +91,52 @@ def isolate(request: HttpRequest, body: IsolationRequest) -> Any:
         # Django hands jsonb back as text.
         cursor.execute(
             "SELECT network.isolate(%s, %s)::text", [body.pipe_id, body.failed_valve_ids]
+        )
+        row = cursor.fetchone()
+    return json.loads(row[0]) if row else {}
+
+
+class TracedFeature(Schema):
+    """A Pipe or a Node to trace from."""
+
+    layer: Literal["pipes", "nodes"]
+    id: int
+
+
+class TraceRequest(Schema):
+    feature: TracedFeature
+    direction: Literal["upstream", "downstream"]
+
+
+class AnalysisNode(Schema):
+    id: int
+    asset_code: str
+    node_type: str
+    lon: float
+    lat: float
+
+
+class TraceResult(Schema):
+    """Upstream: the shortest path from each Source to the feature, `nodes` in path order from
+    the Source. Downstream: the Pipes and Nodes that lose supply if the feature is cut."""
+
+    feature: TracedFeature
+    direction: Literal["upstream", "downstream"]
+    pipes: list[AnalysisPipe]
+    nodes: list[AnalysisNode]
+
+
+@router.post("/trace", response={200: TraceResult, 422: Rejection}, operation_id="trace")
+def trace(request: HttpRequest, body: TraceRequest) -> Any:
+    """Trace Upstream (where a Pipe or Node gets its water) or Downstream (what loses supply if
+    it is cut). Analysis uses the whole network and ignores filters.
+
+    422 FEATURE_NOT_FOUND if the feature no longer exists. Roles: all.
+    """
+    with transaction.atomic(), connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT network.trace(%s, %s, %s)::text",
+            [body.feature.layer, body.feature.id, body.direction],
         )
         row = cursor.fetchone()
     return json.loads(row[0]) if row else {}

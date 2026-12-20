@@ -139,6 +139,7 @@ The implementing slice may add codes. It adds each one to this table along with 
 - **Downstream of X** `trace(X, 'downstream')`: everything that becomes unreachable from the Source when X (a Pipe or Node) is removed.
 - **Upstream of X** `trace(X, 'upstream')`: the shortest path or paths from the Source to X. In a looped network this is one feed among several.
 - Both ignore hydraulic flow direction.
+- *(S11)* `network.trace(layer, feature_id, direction)` (`layer` `pipes` or `nodes`) returns jsonb `{feature {layer, id}, direction, pipes, nodes}`; Pipes as in `isolate()`, Nodes `{id, asset_code, node_type, lon, lat}`. **Upstream:** from each In Service Source that reaches it, the shortest path (pgRouting Dijkstra over `network.analysis_edges`, cost = Pipe length, valve edges 0) to the nearer end of the feature; a traced Pipe is on its own path. `nodes` are in path order from the Source, path by path (nearest Source first), so a path ends at the traced Node or the traced Pipe's far end. **Downstream:** the Pipes and Nodes (the feature itself excluded) reached from the Source before and not after the feature is removed; a removed Node takes every Pipe end on it out of the graph, and a Valve counts as one Node. Pipes that had no supply before are never listed. A feature that is not In Service, or that no Source reaches, gives empty lists; Upstream of a Source is empty. Every open In Service Valve conducts (closability does not matter). An unknown feature is `FEATURE_NOT_FOUND`. Computed per call, like isolation.
 
 ## Other `db/` functions
 

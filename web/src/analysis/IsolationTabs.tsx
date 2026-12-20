@@ -28,7 +28,8 @@ const CUSTOMER_COLUMNS: readonly Column<AnalysisCustomer>[] = [
   { header: text.columns.pipe, cell: (c) => c.pipe.asset_code },
 ];
 
-const PIPE_COLUMNS: readonly Column<PipeRow>[] = [
+/** The Pipes tab's columns (isolation and trace). */
+export const PIPE_COLUMNS: readonly Column<PipeRow>[] = [
   { header: text.columns.assetCode, cell: ({ pipe }) => pipe.asset_code },
   { header: text.columns.effect, cell: ({ effect }) => text.effects[effect] },
   { header: text.columns.pipeClass, cell: ({ pipe }) => pipe.pipe_class },

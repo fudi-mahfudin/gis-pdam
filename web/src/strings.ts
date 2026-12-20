@@ -233,7 +233,12 @@ export const strings = {
     clear: "Clear",
     cleared: "Analysis cleared because the network changed",
     dismiss: "Dismiss",
-    effects: { isolated: "Isolated", unsupplied: "Loses supply" },
+    effects: {
+      isolated: "Isolated",
+      unsupplied: "Loses supply",
+      upstream: "Upstream",
+      downstream: "Downstream",
+    },
     columns: {
       nomorSambungan: "Nomor Sambungan",
       name: "Name",
@@ -247,6 +252,16 @@ export const strings = {
       diameter: "Ø",
       material: "Material",
       customerCount: "Customers",
+    },
+  },
+  trace: {
+    upstream: "↑ Upstream",
+    downstream: "↓ Downstream",
+    running: "Tracing…",
+    failed: "The trace could not be computed.",
+    heading: {
+      upstream: "Upstream: the shortest path from the Source.",
+      downstream: "Downstream: what loses supply if this is cut.",
     },
   },
   basemaps: {

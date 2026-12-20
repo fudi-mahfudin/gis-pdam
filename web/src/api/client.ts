@@ -19,6 +19,8 @@ export type IsolationResult = components["schemas"]["IsolationResult"];
 export type AnalysisValve = components["schemas"]["AnalysisValve"];
 export type AnalysisPipe = components["schemas"]["AnalysisPipe"];
 export type AnalysisCustomer = components["schemas"]["AnalysisCustomer"];
+export type TraceResult = components["schemas"]["TraceResult"];
+export type TracedFeature = components["schemas"]["TracedFeature"];
 export type SearchResult = components["schemas"]["SearchResult"];
 
 const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
