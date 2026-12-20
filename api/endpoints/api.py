@@ -5,6 +5,7 @@ from ninja import NinjaAPI
 from accounts.api import router as auth_router
 from accounts.auth import Roles, require_role
 from accounts.roles import ALL_ROLES
+from endpoints.analysis import router as analysis_router
 from endpoints.editing import router as editing_router
 from endpoints.features import router as features_router
 from endpoints.filters import router as filters_router
@@ -20,6 +21,7 @@ api = NinjaAPI(
     docs_decorator=require_role(*ALL_ROLES),
 )
 api.add_router("/auth", auth_router)
+api.add_router("/analysis", analysis_router)
 api.add_router("/filters", filters_router)
 api.add_router("/search", search_router)
 api.add_router("/reports", reports_router)

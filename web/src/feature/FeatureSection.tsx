@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import type { Selection } from "../map/selection";
 import { strings } from "../strings";
 import { fetchFeature } from "./fetchFeature";
@@ -17,11 +17,17 @@ function Row({ row }: { row: FormRow }) {
   );
 }
 
+interface Props {
+  selection: Selection | null;
+  /** The actions for the selected feature (Isolate, …), shown under its form. */
+  actions?: ReactNode;
+}
+
 /**
  * The sidebar's Feature section (docs/spec/ui.md § Selection and attribute form): the selected
- * feature's read-only form and its History.
+ * feature's read-only form, its actions and its History.
  */
-export function FeatureSection({ selection }: { selection: Selection | null }) {
+export function FeatureSection({ selection, actions }: Props) {
   const key = selection ? `${selection.layer}/${String(selection.id)}` : "";
   const detail = useLoaded(
     key,
@@ -45,6 +51,7 @@ export function FeatureSection({ selection }: { selection: Selection | null }) {
               <Row key={row.label} row={row} />
             ))}
           </form>
+          {actions}
           <HistorySection key={key} selection={selection} />
         </>
       )}

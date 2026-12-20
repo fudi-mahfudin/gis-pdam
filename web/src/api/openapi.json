@@ -1,6 +1,201 @@
 {
   "components": {
     "schemas": {
+      "AnalysisCustomer": {
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "customer_status": {
+            "title": "Customer Status",
+            "type": "string"
+          },
+          "golongan_tarif": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Golongan Tarif"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "nomor_sambungan": {
+            "title": "Nomor Sambungan",
+            "type": "string"
+          },
+          "pipe": {
+            "$ref": "#/components/schemas/AnalysisPipeRef"
+          }
+        },
+        "required": [
+          "id",
+          "nomor_sambungan",
+          "name",
+          "address",
+          "golongan_tarif",
+          "customer_status",
+          "pipe",
+          "lon",
+          "lat"
+        ],
+        "title": "AnalysisCustomer",
+        "type": "object"
+      },
+      "AnalysisPipe": {
+        "description": "`bbox` is [west, south, east, north] in EPSG:4326.",
+        "properties": {
+          "asset_code": {
+            "title": "Asset Code",
+            "type": "string"
+          },
+          "bbox": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Bbox",
+            "type": "array"
+          },
+          "customer_count": {
+            "title": "Customer Count",
+            "type": "integer"
+          },
+          "distribution_order": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distribution Order"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "material": {
+            "title": "Material",
+            "type": "string"
+          },
+          "nominal_diameter_mm": {
+            "title": "Nominal Diameter Mm",
+            "type": "integer"
+          },
+          "pipe_class": {
+            "title": "Pipe Class",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "asset_code",
+          "pipe_class",
+          "distribution_order",
+          "nominal_diameter_mm",
+          "material",
+          "customer_count",
+          "bbox"
+        ],
+        "title": "AnalysisPipe",
+        "type": "object"
+      },
+      "AnalysisPipeRef": {
+        "properties": {
+          "asset_code": {
+            "title": "Asset Code",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "asset_code"
+        ],
+        "title": "AnalysisPipeRef",
+        "type": "object"
+      },
+      "AnalysisValve": {
+        "properties": {
+          "asset_code": {
+            "title": "Asset Code",
+            "type": "string"
+          },
+          "diameter_mm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diameter Mm"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "valve_kind": {
+            "title": "Valve Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "asset_code",
+          "valve_kind",
+          "diameter_mm",
+          "lon",
+          "lat"
+        ],
+        "title": "AnalysisValve",
+        "type": "object"
+      },
       "Bbox": {
         "properties": {
           "bbox": {
@@ -584,6 +779,82 @@
           "node"
         ],
         "title": "InsertNode",
+        "type": "object"
+      },
+      "IsolationRequest": {
+        "description": "A break on `pipe_id`, with the Valves the user marked as failed to close.",
+        "properties": {
+          "failed_valve_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Failed Valve Ids",
+            "type": "array"
+          },
+          "pipe_id": {
+            "title": "Pipe Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pipe_id",
+          "failed_valve_ids"
+        ],
+        "title": "IsolationRequest",
+        "type": "object"
+      },
+      "IsolationResult": {
+        "description": "What closing the Valves around a break does (schema.md § Analysis semantics).",
+        "properties": {
+          "customers": {
+            "items": {
+              "$ref": "#/components/schemas/AnalysisCustomer"
+            },
+            "title": "Customers",
+            "type": "array"
+          },
+          "failed_valves": {
+            "items": {
+              "$ref": "#/components/schemas/AnalysisValve"
+            },
+            "title": "Failed Valves",
+            "type": "array"
+          },
+          "isolated_pipes": {
+            "items": {
+              "$ref": "#/components/schemas/AnalysisPipe"
+            },
+            "title": "Isolated Pipes",
+            "type": "array"
+          },
+          "pipe_id": {
+            "title": "Pipe Id",
+            "type": "integer"
+          },
+          "unsupplied_pipes": {
+            "items": {
+              "$ref": "#/components/schemas/AnalysisPipe"
+            },
+            "title": "Unsupplied Pipes",
+            "type": "array"
+          },
+          "valves": {
+            "items": {
+              "$ref": "#/components/schemas/AnalysisValve"
+            },
+            "title": "Valves",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pipe_id",
+          "failed_valves",
+          "valves",
+          "isolated_pipes",
+          "unsupplied_pipes",
+          "customers"
+        ],
+        "title": "IsolationResult",
         "type": "object"
       },
       "Layer": {
@@ -1830,6 +2101,54 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/analysis/isolation": {
+      "post": {
+        "description": "Isolate a break on a Pipe: the Valves to close, the isolated Pipes, the Pipes that lose\nsupply and the affected Customers. Analysis uses the whole network and ignores filters.\n\n422 FEATURE_NOT_FOUND if the Pipe no longer exists. Roles: all.",
+        "operationId": "isolate",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IsolationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IsolationResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rejection"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "Roles": []
+          }
+        ],
+        "summary": "Isolate",
+        "tags": [
+          "analysis"
+        ]
+      }
+    },
     "/api/auth/csrf": {
       "get": {
         "description": "Set the `csrftoken` cookie. Public: the login page calls it before signing in.",

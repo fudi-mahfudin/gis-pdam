@@ -48,3 +48,10 @@ def fixture_network(fixture_zones: None) -> None:
     """The hand-made network of db/fixtures/network.sql, in Zone ZN-01."""
     with connection.cursor() as cursor:
         cursor.execute((FIXTURES / "network.sql").read_text())
+
+
+@pytest.fixture
+def fixture_isolation(db: None) -> None:
+    """The Valve Isolation network of db/fixtures/isolation.sql."""
+    with connection.cursor() as cursor:
+        cursor.execute((FIXTURES / "isolation.sql").read_text())

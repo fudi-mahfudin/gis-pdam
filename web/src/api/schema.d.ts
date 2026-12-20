@@ -4,6 +4,29 @@
  */
 
 export interface paths {
+    "/api/analysis/isolation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Isolate
+         * @description Isolate a break on a Pipe: the Valves to close, the isolated Pipes, the Pipes that lose
+         *     supply and the affected Customers. Analysis uses the whole network and ignores filters.
+         *
+         *     422 FEATURE_NOT_FOUND if the Pipe no longer exists. Roles: all.
+         */
+        post: operations["isolate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/csrf": {
         parameters: {
             query?: never;
@@ -370,6 +393,70 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AnalysisCustomer */
+        AnalysisCustomer: {
+            /** Address */
+            address: string | null;
+            /** Customer Status */
+            customer_status: string;
+            /** Golongan Tarif */
+            golongan_tarif: string | null;
+            /** Id */
+            id: number;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Name */
+            name: string | null;
+            /** Nomor Sambungan */
+            nomor_sambungan: string;
+            pipe: components["schemas"]["AnalysisPipeRef"];
+        };
+        /**
+         * AnalysisPipe
+         * @description `bbox` is [west, south, east, north] in EPSG:4326.
+         */
+        AnalysisPipe: {
+            /** Asset Code */
+            asset_code: string;
+            /** Bbox */
+            bbox: number[];
+            /** Customer Count */
+            customer_count: number;
+            /** Distribution Order */
+            distribution_order: string | null;
+            /** Id */
+            id: number;
+            /** Material */
+            material: string;
+            /** Nominal Diameter Mm */
+            nominal_diameter_mm: number;
+            /** Pipe Class */
+            pipe_class: string;
+        };
+        /** AnalysisPipeRef */
+        AnalysisPipeRef: {
+            /** Asset Code */
+            asset_code: string;
+            /** Id */
+            id: number;
+        };
+        /** AnalysisValve */
+        AnalysisValve: {
+            /** Asset Code */
+            asset_code: string;
+            /** Diameter Mm */
+            diameter_mm: number | null;
+            /** Id */
+            id: number;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Valve Kind */
+            valve_kind: string;
+        };
         /** Bbox */
         Bbox: {
             /** Bbox */
@@ -568,6 +655,34 @@ export interface components {
             ];
             /** Version */
             version: number;
+        };
+        /**
+         * IsolationRequest
+         * @description A break on `pipe_id`, with the Valves the user marked as failed to close.
+         */
+        IsolationRequest: {
+            /** Failed Valve Ids */
+            failed_valve_ids: number[];
+            /** Pipe Id */
+            pipe_id: number;
+        };
+        /**
+         * IsolationResult
+         * @description What closing the Valves around a break does (schema.md § Analysis semantics).
+         */
+        IsolationResult: {
+            /** Customers */
+            customers: components["schemas"]["AnalysisCustomer"][];
+            /** Failed Valves */
+            failed_valves: components["schemas"]["AnalysisValve"][];
+            /** Isolated Pipes */
+            isolated_pipes: components["schemas"]["AnalysisPipe"][];
+            /** Pipe Id */
+            pipe_id: number;
+            /** Unsupplied Pipes */
+            unsupplied_pipes: components["schemas"]["AnalysisPipe"][];
+            /** Valves */
+            valves: components["schemas"]["AnalysisValve"][];
         };
         /**
          * Layer
@@ -1010,6 +1125,39 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    isolate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IsolationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IsolationResult"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rejection"];
+                };
+            };
+        };
+    };
     accounts_api_csrf: {
         parameters: {
             query?: never;

@@ -119,13 +119,16 @@ def test_only_admins_write_in_admin(role: Role) -> None:
 
 
 def write_routes() -> list[tuple[str, str]]:
-    """Every unsafe /api operation except signing in and out, from the OpenAPI document."""
+    """Every unsafe /api operation except signing in and out, from the OpenAPI document.
+
+    Analysis is a POST that writes nothing and is open to every role (architecture.md § API).
+    """
     schema = api.get_openapi_schema()
     return [
         (method, path)
         for path, operations in schema["paths"].items()
         for method, operation in operations.items()
-        if method in UNSAFE and "auth" not in operation.get("tags", [])
+        if method in UNSAFE and not {"auth", "analysis"} & set(operation.get("tags", []))
     ]
 
 

@@ -52,6 +52,13 @@ def fixture_network(db: psycopg.Connection, fixture_zones: None, fixture_network
     db.execute(fixture_network_sql.encode())
 
 
+@pytest.fixture
+def fixture_isolation(db: psycopg.Connection) -> None:
+    """A loop of Valves, a dead-end branch past an inoperable Valve, a normally closed Valve
+    and a Reservoir between the Source and the network (db/fixtures/isolation.sql)."""
+    db.execute((FIXTURES / "isolation.sql").read_text().encode())
+
+
 @pytest.fixture(scope="session")
 def karawaci(database_url: str) -> Iterator[psycopg.Connection]:
     """The Karawaci dataset, loaded by `just test-db-api` into database `karawaci` of the test

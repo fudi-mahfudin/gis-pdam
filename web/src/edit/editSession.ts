@@ -1,5 +1,6 @@
 import type { Map as MapLibreMap, VectorTileSource } from "maplibre-gl";
 import type { ChangeSet, NewNode, PipeAttributes } from "../api/client";
+import { networkChanged } from "../analysis/networkChanges";
 import type { Selection } from "../map/selection";
 import { Drawing, type Tool } from "./drawing";
 import { createPipe, insertNode, loadEditData, type WriteResult } from "./editApi";
@@ -122,6 +123,8 @@ export class EditSession {
     }
     this.events.onRejection(null);
     this.setData(this.data.apply(result.changeSet));
+    // Any write by this user clears an open analysis result (ui.md § Edit Mode).
+    networkChanged();
     this.events.onSelect(result.changeSet.feature);
     refreshAfterSelection(this.map, result.changeSet);
   };

@@ -75,7 +75,7 @@ Django Ninja produces a typed OpenAPI document. `web/` uses a client generated f
 | `POST /api/pipes/{id}/insert-node` | editor, admin | Split a Pipe with a new Node of the given type at a point |
 | `POST /api/customers/move-to-nearest` | editor, admin | Move a Pipe's Customers to the nearest eligible Pipe, then retry the original operation (50 m limit) |
 | `GET /api/{layer}/{id}/history` | all | Edit History of a feature. *(S6)* `network.feature_history()`; 404 when the feature has no history |
-| `POST /api/analysis/isolation` | all | `{pipe_id, failed_valve_ids[]}` → `{valves, isolated_pipes, unsupplied_pipes, customers}` |
+| `POST /api/analysis/isolation` | all | `{pipe_id, failed_valve_ids[]}` → `{valves, isolated_pipes, unsupplied_pipes, customers}`. *(S10)* Also `pipe_id` and `failed_valves`; `network.isolate()`; 422 `FEATURE_NOT_FOUND` for an unknown Pipe |
 | `POST /api/analysis/trace` | all | `{feature, direction: upstream\|downstream}` |
 | `GET /api/search?q=&limit=` | all | `network.search()`; lat/lon paste is handled in the browser. *(S13)* `limit` 1–500, default 10 (the dropdown); 422 outside that range |
 | `GET /api/filters` | all | *(S14)* `network.filter_options()`: the filter fields and options per layer, for the Filter sections |

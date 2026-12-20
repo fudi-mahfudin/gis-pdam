@@ -19,12 +19,17 @@ export function useDock() {
   const [active, setActive] = useState<string | null>(null);
   const [height, setHeight] = useState<DockHeight>("mid");
 
-  /** Shows a result: its tab becomes active and the dock opens to mid height. */
-  function open(tab: DockTab) {
+  /** Adds a tab, or updates the open one in place, without switching to it. */
+  function put(tab: DockTab) {
     setTabs((current) => {
       const at = current.findIndex((t) => t.id === tab.id);
       return at < 0 ? [...current, tab] : current.map((t, i) => (i === at ? tab : t));
     });
+  }
+
+  /** Shows a result: its tab becomes active and the dock opens to mid height. */
+  function open(tab: DockTab) {
+    put(tab);
     setActive(tab.id);
     setHeight("mid");
   }
@@ -37,10 +42,13 @@ export function useDock() {
     });
   }
 
-  return { tabs, active, height, open, close, setActive, setHeight };
+  return { tabs, active, height, open, put, close, setActive, setHeight };
 }
 
-type Props = ReturnType<typeof useDock>;
+/** The dock as `useDock` returns it. */
+export type Dock = ReturnType<typeof useDock>;
+
+type Props = Dock;
 
 const HEIGHT_ICONS: Record<DockHeight, string> = { collapsed: "▁", mid: "▄", tall: "█" };
 
