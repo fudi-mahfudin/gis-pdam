@@ -32,7 +32,7 @@ def _vacuum() -> None:
     with connection.cursor() as cursor:
         cursor.execute(
             "VACUUM (ANALYZE) network.golongan_tarif, network.zones, network.nodes,"
-            " network.pipes, network.customers"
+            " network.pipes, network.customers, network.analysis_edges"
         )
 
 
