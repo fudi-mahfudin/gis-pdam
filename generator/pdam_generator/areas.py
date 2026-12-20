@@ -38,7 +38,7 @@ KARAWACI = Area(
         "https://github.com/fudi-mahfudin/gis-pdam/releases/download/"
         "data-karawaci-20261220/karawaci.gpkg"
     ),
-    dataset_sha256="",  # not published yet: `just publish-data`
+    dataset_sha256="b7c024fd475691d84847e87ece9ba0bf170da503c7a399a5a53be9347add284e",
     nomor_prefix="KRW",
 )
 
