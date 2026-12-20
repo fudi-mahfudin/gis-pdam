@@ -259,6 +259,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/validation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate
+         * @description Run the 8 Validation Report checks over the whole network (filters do not apply).
+         *
+         *     Findings break no enforced rule, so this never rejects. Roles: Editor, Admin.
+         */
+        post: operations["validate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/zones/{feature_id}": {
         parameters: {
             query?: never;
@@ -450,6 +472,42 @@ export interface components {
         FilterOption: {
             code: components["schemas"]["OptionValue"];
             value: components["schemas"]["OptionValue"];
+        };
+        /**
+         * Finding
+         * @description One finding of the Validation Report (schema.md § Validation Report checks).
+         */
+        Finding: {
+            /** Check Code */
+            check_code: string;
+            feature: components["schemas"]["FindingFeature"];
+            /** Message */
+            message: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "Error" | "Warning";
+        };
+        /**
+         * FindingFeature
+         * @description The reported feature: `code` is its Asset Code or Nomor Sambungan.
+         */
+        FindingFeature: {
+            /**
+             * Bbox
+             * @description [west, south, east, north] in EPSG:4326
+             */
+            bbox: number[];
+            /** Code */
+            code: string;
+            /** Id */
+            id: number;
+            /**
+             * Layer
+             * @enum {string}
+             */
+            layer: "nodes" | "pipes" | "customers";
         };
         /** GolonganTarifRef */
         GolonganTarifRef: {
@@ -1059,6 +1117,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SearchResult"][];
+                };
+            };
+        };
+    };
+    validate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Finding"][];
                 };
             };
         };

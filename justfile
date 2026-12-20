@@ -190,7 +190,8 @@ perf dataset="karawaci":
     [ -f "$file" ] || { echo "$file: no such file (run \`just fetch-data\` first?)" >&2; exit 1; }
     trap '{{perf_compose}} down -v --remove-orphans' EXIT
     {{perf_compose}} up -d --build --wait db api proxy
-    {{perf_compose}} exec -T -e PDAM_USER_PASSWORD=perf-password-123 api python manage.py ensure_user perf viewer
+    # An Editor: Validate is for Editors and Admins only, and an Editor sees all a Viewer does.
+    {{perf_compose}} exec -T -e PDAM_USER_PASSWORD=perf-password-123 api python manage.py ensure_user perf editor
     dir=$(cd "$(dirname "$file")" && pwd)
     {{perf_compose}} run --rm --no-deps -T -v "$dir:/load:ro" api \
         python manage.py load_data "/load/$(basename "$file")"

@@ -151,7 +151,7 @@ The implementing slice may add codes. It adds each one to this table along with 
 | `network.filter_options()` | *(S14)* The fixed filter fields per layer (`network.filter_fields`): `{layer: [{field, kind values\|range, property, options [{value, code}]}]}`. `property` and `code` are what the tiles carry, so a client turns a spec into a MapLibre filter without knowing the mapping |
 | `network.report_pipe_length(group_by text[], filters jsonb, zone_id)` and siblings | The four reports, `STABLE`. *(S15)* `report_pipe_length`, `report_customer_count`, `report_asset_count`, `report_zone_summary`, built on the `*_filtered()` functions. `filters` is `{layer: filter spec}` (the user's specs per filter layer); each report applies the layers it counts and ignores the rest. `zone_id` NULL is the whole network, else the features whose derived Zone it is. The group-by fields per report are `network.report_fields` (Pipe Length 1–2, Customer Count 1–2, Asset Count 0–2 besides node type, Zone Summary none). Each returns `{report, columns, rows, total, filters}`: `columns` are the group-bys then the measures, a missing group value is null, `total` sums the measures, `filters` are the specs that applied. Zone Summary columns: `zone`, `zone_name`, `supply_zone`, `pipe_km`, `customers_active`, `customers_temporarily_closed`, `customers_disconnected`, `valves`, `inoperable_valves`, `bulk_meters`. Raise `INVALID_GROUP_BY`, `INVALID_FILTER` |
 | `network.report_options()` | *(S15)* The reports for the Reports dialog: `[{name, group_by, min_group_by, max_group_by, filter_layers}]` |
-| `network.validation_report()` | Returns `{check_code, severity, feature, message}` for the 8 checks below |
+| `network.validation_report()` | Returns `{check_code, severity, feature, message}` for the 8 checks below. *(S12)* One row per finding, `STABLE`; `severity` per the table below; `feature` is jsonb `{layer (nodes, pipes or customers), id, code (Asset Code or Nomor Sambungan), bbox [west, south, east, north] in EPSG:4326}`; `message` names the other feature involved where there is one. Ordered by check number, then layer and code. Raises no rule codes |
 | `network.move_customers_to_nearest(pipe_id)` | One transaction; 50 m limit (`NO_PIPE_NEARBY`) |
 | `network.load_from_staging(source, replace)` | The Load (see [dummy-data.md § Load](dummy-data.md#load)); returns the feature count per table. Loader role only |
 
@@ -159,15 +159,26 @@ The implementing slice may add codes. It adds each one to this table along with 
 
 These are findings, not rejections: they break no enforced rule.
 
-| # | `check_code` | Finding | Feature reported |
-|---|---|---|---|
-| 1 | `PIPE_CLASS_ADJACENCY` | Pipe Class adjacency: e.g. a Service Pipe tapped off a Transmission Pipe; Distribution joined straight to Transmission without a Reservoir or Bulk Meter | the non-Transmission Pipe |
-| 2 | `NO_ZONE` | Features with no Zone | the Node, Pipe or Customer |
-| 3 | `PIPE_CROSSING` | Pipes crossing without a Node | each Pipe of the pair |
-| 4 | `CUSTOMER_FAR_FROM_PIPE` | Customers more than 50 m from their Pipe | the Customer |
-| 5 | `UNSUPPLIED_PIPE` | In Service Pipes unreachable from the Source | the Pipe |
-| 6 | `OPEN_ZONE_BOUNDARY` | Pipes crossing a Zone boundary with no Closed Valve or Bulk Meter at the boundary | the Pipe |
-| 7 | `NODE_WITHOUT_PIPES` | Nodes with no Pipes | the Node |
-| 8 | `MERGEABLE_JUNCTION` | Junctions of degree 2 whose Pipes have identical attributes (should be merged) | the Junction |
+| # | `check_code` | Finding | Feature reported | Severity *(S12)* |
+|---|---|---|---|---|
+| 1 | `PIPE_CLASS_ADJACENCY` | Pipe Class adjacency: e.g. a Service Pipe tapped off a Transmission Pipe; Distribution joined straight to Transmission without a Reservoir or Bulk Meter | the non-Transmission Pipe | Error |
+| 2 | `NO_ZONE` | Features with no Zone | the Node, Pipe or Customer | Warning |
+| 3 | `PIPE_CROSSING` | Pipes crossing without a Node | each Pipe of the pair | Warning |
+| 4 | `CUSTOMER_FAR_FROM_PIPE` | Customers more than 50 m from their Pipe | the Customer | Error |
+| 5 | `UNSUPPLIED_PIPE` | In Service Pipes unreachable from the Source | the Pipe | Error |
+| 6 | `OPEN_ZONE_BOUNDARY` | Pipes crossing a Zone boundary with no Closed Valve or Bulk Meter at the boundary | the Pipe | Error |
+| 7 | `NODE_WITHOUT_PIPES` | Nodes with no Pipes | the Node | Warning |
+| 8 | `MERGEABLE_JUNCTION` | Junctions of degree 2 whose Pipes have identical attributes (should be merged) | the Junction | Warning |
 
 The `check_code` values were named by S4, because the generator's `manifest` lists its deliberate findings by them; S12 implements the checks with these codes. Check 2 follows § Relationships: a Pipe with any length in a Zone has a Zone, so only the Source (outside every Zone by design) and features placed outside on purpose are found.
+
+*(S12)* How each check reads the data, so that it finds the generator's manifest exactly and nothing else on Karawaci:
+
+- **Severity:** *Error* where analysis or a Customer list comes out wrong (checks 1, 4, 5, 6), *Warning* where the data is untidy but analysis is unaffected (2, 3, 7, 8).
+- Checks 1, 2, 3, 6, 7 and 8 look at every Pipe and Node whatever its Asset Status; check 5 only at In Service Pipes.
+- **1:** a non-Transmission Pipe sharing a Node with a Transmission Pipe, unless that Node is a Reservoir or a Bulk Meter.
+- **2:** a Node or Customer intersecting no Zone; a Pipe with no length (> 0) inside any Zone. The Source is reported like any other Node.
+- **3:** two Pipes that cross (`ST_Crosses`). A Pipe ending on another one's line touches it and is not reported.
+- **5:** reachability from the In Service Source over `network.analysis_edges` (S10), so a normally Closed Valve passes nothing and a Node that is not In Service conducts nothing. With no In Service Source, every In Service Pipe is reported.
+- **6:** a Pipe *enters* a Zone when one piece of it inside the Zone is longer than 3 m (the generator's tolerance: a boundary Node sits ~1 m inside one Zone, and a road clipping a Zone corner by under 3 m is no crossing). A Pipe entering two Zones is reported. So are the Pipes (each entering one Zone) that meet Pipes entering another Zone at a Node other than a Bulk Meter or a Closed Valve.
+- **8:** a Junction with exactly two Pipe ends from two different Pipes whose Pipe Class, Distribution Order, Material, Nominal Diameter and Asset Status match (the rule 5 merge keys).

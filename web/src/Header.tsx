@@ -5,6 +5,7 @@ import type { Report } from "./reports/report";
 import { ReportsDialog, type ZoneOption } from "./reports/ReportsDialog";
 import { SearchBox } from "./search/SearchBox";
 import { strings } from "./strings";
+import { ValidateButton } from "./validation/ValidateButton";
 
 interface Props {
   session: Session;
@@ -15,10 +16,13 @@ interface Props {
   onReport: (report: Report) => void;
   /** The search box's callbacks. */
   search: Parameters<typeof SearchBox>[0];
+  /** Where a Validation row zooms, and how its tab opens. */
+  validation: Omit<Parameters<typeof ValidateButton>[0], "role">;
 }
 
-/** The header: logo, search box, Reports (all roles), the user and role, sign out (docs/spec/ui.md § Layout). */
-export function Header({ session, onSignedOut, specs, zones, onReport, search }: Props) {
+/** The header: logo, search box, Validate (Editors, Admins), Reports (all roles), the user and role, sign out (docs/spec/ui.md § Layout). */
+export function Header(props: Props) {
+  const { session, onSignedOut, specs, zones, onReport, search, validation } = props;
   const [reporting, setReporting] = useState(false);
 
   async function signOut() {
@@ -30,6 +34,7 @@ export function Header({ session, onSignedOut, specs, zones, onReport, search }:
     <header className="header">
       <span className="logo">{strings.appName}</span>
       <SearchBox {...search} />
+      <ValidateButton role={session.role} {...validation} />
       <span className="spacer" />
       <button
         type="button"

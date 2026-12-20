@@ -494,6 +494,76 @@
         "title": "FilterOption",
         "type": "object"
       },
+      "Finding": {
+        "description": "One finding of the Validation Report (schema.md § Validation Report checks).",
+        "properties": {
+          "check_code": {
+            "title": "Check Code",
+            "type": "string"
+          },
+          "feature": {
+            "$ref": "#/components/schemas/FindingFeature"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "Error",
+              "Warning"
+            ],
+            "title": "Severity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "check_code",
+          "severity",
+          "feature",
+          "message"
+        ],
+        "title": "Finding",
+        "type": "object"
+      },
+      "FindingFeature": {
+        "description": "The reported feature: `code` is its Asset Code or Nomor Sambungan.",
+        "properties": {
+          "bbox": {
+            "description": "[west, south, east, north] in EPSG:4326",
+            "items": {
+              "type": "number"
+            },
+            "title": "Bbox",
+            "type": "array"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "layer": {
+            "enum": [
+              "nodes",
+              "pipes",
+              "customers"
+            ],
+            "title": "Layer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "layer",
+          "id",
+          "code",
+          "bbox"
+        ],
+        "title": "FindingFeature",
+        "type": "object"
+      },
       "GolonganTarifRef": {
         "properties": {
           "code": {
@@ -1899,6 +1969,38 @@
         "summary": "Search",
         "tags": [
           "search"
+        ]
+      }
+    },
+    "/api/validation": {
+      "post": {
+        "description": "Run the 8 Validation Report checks over the whole network (filters do not apply).\n\nFindings break no enforced rule, so this never rejects. Roles: Editor, Admin.",
+        "operationId": "validate",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Finding"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "Roles": []
+          }
+        ],
+        "summary": "Validate",
+        "tags": [
+          "validation"
         ]
       }
     },

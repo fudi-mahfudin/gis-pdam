@@ -36,6 +36,7 @@ export function MapScreen({ session, onSignedOut }: Props) {
           dock.open(reportTab(report));
         }}
         search={results.searchBox}
+        validation={{ goTo: results.goTo, openTab: dock.open }}
       />
       <aside className="sidebar">
         <FeatureSection selection={selection} actions={analysis.actions(selection)} />

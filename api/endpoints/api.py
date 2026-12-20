@@ -11,6 +11,7 @@ from endpoints.filters import router as filters_router
 from endpoints.reports import router as reports_router
 from endpoints.rules import install as install_rule_codes
 from endpoints.search import router as search_router
+from endpoints.validation import router as validation_router
 
 api = NinjaAPI(
     title="PDAM Web GIS API",
@@ -24,5 +25,6 @@ api.add_router("/analysis", analysis_router)
 api.add_router("/filters", filters_router)
 api.add_router("/search", search_router)
 api.add_router("/reports", reports_router)
+api.add_router("/validation", validation_router)
 api.add_router("/", features_router)
 install_rule_codes(api)

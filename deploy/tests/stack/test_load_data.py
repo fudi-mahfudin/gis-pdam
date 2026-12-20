@@ -70,6 +70,20 @@ def printed_counts(stdout: str) -> dict[str, int]:
     return {w[0]: int(w[1]) for w in words if len(w) == 2 and w[0] in LAYERS}
 
 
+def manifest_counts(path: Path) -> dict[str, int]:
+    """The deliberate findings of a generated GeoPackage per check code (its `manifest`)."""
+    with sqlite3.connect(path) as conn:
+        rows = conn.execute("SELECT check_code, count(*) FROM manifest GROUP BY check_code")
+        return {str(code): int(n) for code, n in rows}
+
+
+def printed_findings(stdout: str) -> dict[str, int]:
+    """The finding counts per check code that the post-load summary prints (S12)."""
+    _, _, findings = stdout.partition("Validation Report findings")
+    words = (line.split() for line in findings.splitlines()[1:])
+    return {w[0]: int(w[1]) for w in words if len(w) == 2 and w[0].isupper()}
+
+
 def db_counts(stack: Stack) -> dict[str, int]:
     return {layer: int(stack.sql(f"SELECT count(*) FROM network.{layer}")) for layer in LAYERS}
 
@@ -110,6 +124,7 @@ def test_a_load_into_an_empty_network_commits_in_5_min_with_counts_matching_the_
     assert result.returncode == 0, result.stderr
     assert elapsed <= FIVE_MINUTES, f"{path.name}: loaded in {elapsed:.0f} s"
     assert printed_counts(result.stdout) == gpkg_counts(path) == db_counts(stack)
+    assert printed_findings(result.stdout) == manifest_counts(path)
     assert stack.sql("SELECT operation FROM network.audit_tx") == "load"
     assert stack.sql(VERSIONS) == "1"
 

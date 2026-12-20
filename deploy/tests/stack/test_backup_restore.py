@@ -56,14 +56,7 @@ def test_restored_scratch_db_has_the_same_row_counts(stack: Stack, restored: str
     assert stack.sql(ROW_COUNTS, database=restored) == live
 
 
-def test_restored_scratch_db_has_the_same_validation_findings(
-    stack: Stack, restored: str, request: pytest.FixtureRequest
-) -> None:
-    if not stack.exists("to_regprocedure('network.validation_report()')"):
-        request.applymarker(
-            pytest.mark.xfail(strict=True, reason="network.validation_report() arrives in S12")
-        )
-
+def test_restored_scratch_db_has_the_same_validation_findings(stack: Stack, restored: str) -> None:
     assert stack.sql(FINDING_COUNTS, database=restored) == stack.sql(FINDING_COUNTS)
 
 
