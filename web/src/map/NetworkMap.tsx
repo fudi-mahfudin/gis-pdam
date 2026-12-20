@@ -19,6 +19,8 @@ interface Props {
   filters: LayerFilters;
   selection: Selection | null;
   onSelect: (selection: Selection | null) => void;
+  /** The map once its style has loaded (null once it is gone), for Edit Mode. */
+  onLoad?: (map: MapLibreMap | null) => void;
 }
 
 declare global {
@@ -44,16 +46,18 @@ function setFilters(map: MapLibreMap, filters: LayerFilters): void {
  * network layers switched on in Layers & legend, and their filters. A click selects the feature
  * under it, and the selection is highlighted.
  */
-export function NetworkMap({ basemap, shown, filters, selection, onSelect }: Props) {
+export function NetworkMap({ basemap, shown, filters, selection, onSelect, onLoad }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
   const chosen = useRef(basemap);
   const layers = useRef(shown);
   const filtered = useRef(filters);
   const { selected, select } = useSelection(map, selection, onSelect);
+  const loaded = useRef(onLoad);
 
   useEffect(() => {
     if (!container.current) return;
+    const report = loaded.current;
     const instance = new MapLibreMap({
       container: container.current,
       style: networkStyle(window.location.origin),
@@ -68,8 +72,10 @@ export function NetworkMap({ basemap, shown, filters, selection, onSelect }: Pro
       });
       showSelection(instance, selected.current);
       window.pdamMap = instance;
+      report?.(instance);
     });
     return () => {
+      report?.(null);
       map.current = null;
       delete window.pdamMap;
       instance.remove();

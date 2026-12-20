@@ -1,69 +1,74 @@
+import type { Map as MapLibreMap } from "maplibre-gl";
 import { useState } from "react";
-import { api, type Session } from "./api/client";
+import type { Session } from "./api/client";
+import { RejectionBanner } from "./edit/RejectionBanner";
+import { ToolPanel } from "./edit/ToolPanel";
+import { useEditMode } from "./edit/useEditMode";
 import { FeatureSection } from "./feature/FeatureSection";
-import { BasemapPicker } from "./map/BasemapPicker";
-import { LayerFilters } from "./map/LayerFilters";
-import { LAYER_GROUPS, type LayerGroup } from "./map/layers";
-import { LayersLegend } from "./map/LayersLegend";
+import { LayersSection, useShownLayers } from "./map/LayersSection";
 import { NetworkMap } from "./map/NetworkMap";
 import type { Selection } from "./map/selection";
 import type { Basemap } from "./map/style";
 import { useFilters } from "./map/useFilters";
-import { strings } from "./strings";
+import { ScreenHeader } from "./ScreenHeader";
 
 interface Props {
   session: Session;
   onSignedOut: () => void;
 }
 
+function ignore(): void {
+  // A click while drawing belongs to the tool.
+}
+
 /** The main screen: header, left sidebar and the full-width map (docs/spec/ui.md § Layout). */
 export function MapScreen({ session, onSignedOut }: Props) {
   const [basemap, setBasemap] = useState<Basemap>("osm");
   const [selection, setSelection] = useState<Selection | null>(null);
-  const [shown, setShown] = useState<ReadonlySet<LayerGroup>>(() => new Set(LAYER_GROUPS));
+  const [shown, toggle] = useShownLayers();
   const { catalogue, specs, setSpec, layerFilters } = useFilters();
-
-  function toggle(group: LayerGroup) {
-    setShown((current) => {
-      const next = new Set(current);
-      if (!next.delete(group)) next.add(group);
-      return next;
-    });
-  }
-
-  async function signOut() {
-    await api.POST("/api/auth/logout");
-    onSignedOut();
-  }
+  const [map, setMap] = useState<MapLibreMap | null>(null);
+  const edit = useEditMode(session.role, map, setSelection);
 
   return (
     <div className="screen">
-      <header className="header">
-        <span className="logo">{strings.appName}</span>
-        <span className="spacer" />
-        <span className="user" data-testid="current-user">
-          {session.username} · {strings.roles[session.role]}
-        </span>
-        <button type="button" onClick={() => void signOut()}>
-          {strings.header.logout}
-        </button>
-      </header>
+      <ScreenHeader session={session} onSignedOut={onSignedOut} edit={edit} />
       <aside className="sidebar">
+        {edit.on && (
+          <ToolPanel
+            tool={edit.tool}
+            settings={edit.settings}
+            onChange={edit.setSettings}
+            notice={edit.notice}
+          />
+        )}
         <FeatureSection selection={selection} />
-        <section aria-label={strings.layers.title}>
-          <h2>{strings.layers.title}</h2>
-          <LayersLegend shown={shown} onToggle={toggle} />
-          {catalogue && <LayerFilters catalogue={catalogue} specs={specs} onChange={setSpec} />}
-          <BasemapPicker value={basemap} onChange={setBasemap} />
-        </section>
+        <LayersSection
+          shown={shown}
+          onToggle={toggle}
+          catalogue={catalogue ?? null}
+          specs={specs}
+          onSpec={setSpec}
+          basemap={basemap}
+          onBasemap={setBasemap}
+        />
       </aside>
-      <NetworkMap
-        basemap={basemap}
-        shown={shown}
-        filters={layerFilters}
-        selection={selection}
-        onSelect={setSelection}
-      />
+      <div className="map-area">
+        <NetworkMap
+          basemap={basemap}
+          shown={shown}
+          filters={layerFilters}
+          selection={selection}
+          // While a tool draws, its clicks are not selections.
+          onSelect={edit.tool ? ignore : setSelection}
+          onLoad={setMap}
+        />
+        <RejectionBanner
+          rejection={edit.rejection}
+          onDismiss={edit.dismiss}
+          onReload={edit.reload}
+        />
+      </div>
     </div>
   );
 }
