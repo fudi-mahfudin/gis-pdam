@@ -36,6 +36,9 @@ jobs:
       - name: Lint
         run: just lint
 
+      - name: Fetch the pinned OSM extract (release asset, never Overpass)
+        run: just fetch-osm karawaci --release-only
+
       - name: Test
         run: just test
 

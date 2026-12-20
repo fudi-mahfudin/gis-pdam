@@ -1,6 +1,8 @@
-"""Fetch the pinned OSM extract of an area: `just fetch-osm` (never run in CI).
+"""Fetch the pinned OSM extract of an area: `just fetch-osm`.
 
-Raw OSM is ODbL and not committed. Overpass returns the area as it was at the pinned
+Raw OSM is ODbL and not committed. The normalised extract is published once as a GitHub
+Release asset, which is tried first (CI uses only this and never calls Overpass). Overpass
+is the fallback, and the way the extract was made: it returns the area as it was at the pinned
 snapshot (`date:`); the response is normalised (sorted, no server timestamps) so that its
 SHA-256 is stable, and the checksum is verified against the one pinned in areas.py.
 """
@@ -19,6 +21,10 @@ import truststore
 from pdam_generator.areas import AREAS, Area
 
 DATA_DIR = Path(__file__).parent.parent / "data" / "osm"
+RELEASE_ASSET = {
+    "karawaci": "https://github.com/fudi-mahfudin/gis-pdam/releases/download/"
+    "osm-karawaci-20261220/osm-karawaci-20261220.json",
+}
 # maps.mail.ru worked on 2026-12-20; the others are fallbacks (Overpass mirrors are flaky).
 MIRRORS = [
     "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
@@ -50,7 +56,23 @@ def normalise(response: dict[str, Any]) -> bytes:
     return text.encode() + b"\n"
 
 
-def _download(area: Area) -> bytes:
+def _from_release(area: Area) -> bytes | None:
+    url = RELEASE_ASSET.get(area.name)
+    if url is None:
+        return None
+    try:
+        with urllib.request.urlopen(url, timeout=120) as response:
+            data: bytes = response.read()
+    except OSError as error:
+        print(f"{url}: {error}", file=sys.stderr)
+        return None
+    if hashlib.sha256(data).hexdigest() != area.extract_sha256:
+        print(f"{url}: checksum mismatch, falling back to Overpass", file=sys.stderr)
+        return None
+    return data
+
+
+def _from_overpass(area: Area) -> bytes:
     body = urllib.parse.urlencode({"data": query(area)}).encode()
     for mirror in MIRRORS:
         try:
@@ -65,8 +87,14 @@ def main() -> None:
     truststore.inject_into_ssl()  # the OS trust store, as curl uses (corporate proxies)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--area", choices=sorted(AREAS), default="karawaci")
-    area = AREAS[parser.parse_args().area]
-    data = _download(area)
+    parser.add_argument("--release-only", action="store_true", help="never call Overpass (CI)")
+    args = parser.parse_args()
+    area = AREAS[args.area]
+    data = _from_release(area)
+    if data is None:
+        if args.release_only:
+            raise SystemExit("the release asset could not be fetched and --release-only is set")
+        data = _from_overpass(area)
     digest = hashlib.sha256(data).hexdigest()
     if digest != area.extract_sha256:
         raise SystemExit(f"checksum mismatch: got {digest}, pinned {area.extract_sha256}")
