@@ -15,12 +15,12 @@ from ninja import Query, Router, Schema
 from accounts.auth import Roles
 from accounts.roles import ALL_ROLES, Role
 from endpoints.edit_schemas import ChangeSet, InsertNode, NewPipe, NodeCollection, PipeCollection
-from network.rules import RejectionBody
+from endpoints.rules import Rejection
 from network.writes import network_write
 
 router = Router(tags=["editing"])
 EDITORS = Roles(Role.ADMIN, Role.EDITOR)
-WRITE_RESPONSES = {200: ChangeSet, 409: RejectionBody, 422: RejectionBody}
+WRITE_RESPONSES = {200: ChangeSet, 409: Rejection, 422: Rejection}
 
 
 class Bbox(Schema):

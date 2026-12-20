@@ -41,6 +41,17 @@ function setFilters(map: MapLibreMap, filters: LayerFilters): void {
   for (const [layer, filter] of Object.entries(filters)) map.setFilter(layer, filter ?? null);
 }
 
+function showView(
+  map: MapLibreMap,
+  basemap: Basemap,
+  shown: ReadonlySet<LayerGroup>,
+  filters: LayerFilters,
+): void {
+  setVisibility(map, basemapVisibility(basemap));
+  setVisibility(map, layerVisibility(shown));
+  setFilters(map, filters);
+}
+
 /**
  * The MapLibre map over styles/network.json: the chosen basemap (attribution follows it), the
  * network layers switched on in Layers & legend, and their filters. A click selects the feature
@@ -64,9 +75,7 @@ export function NetworkMap({ basemap, shown, filters, selection, onSelect, onLoa
     });
     void instance.once("load", () => {
       map.current = instance;
-      setVisibility(instance, basemapVisibility(chosen.current));
-      setVisibility(instance, layerVisibility(layers.current));
-      setFilters(instance, filtered.current);
+      showView(instance, chosen.current, layers.current, filtered.current);
       selectOnClick(instance, (picked) => {
         select.current(picked);
       });
@@ -74,8 +83,12 @@ export function NetworkMap({ basemap, shown, filters, selection, onSelect, onLoa
       window.pdamMap = instance;
       report?.(instance);
     });
+    // The results dock changes the map's height, not the window's.
+    const resized = new ResizeObserver(() => instance.resize());
+    resized.observe(container.current);
     return () => {
       report?.(null);
+      resized.disconnect();
       map.current = null;
       delete window.pdamMap;
       instance.remove();

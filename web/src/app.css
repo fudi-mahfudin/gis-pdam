@@ -9,7 +9,7 @@ body,
 .screen {
   display: grid;
   grid-template-columns: 330px 1fr;
-  grid-template-rows: 48px 1fr;
+  grid-template-rows: 48px minmax(0, 1fr) auto;
   height: 100%;
 }
 
@@ -213,4 +213,102 @@ body,
 
 .tool-panel .notice {
   color: #b26a00;
+}
+
+.dock {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid #bbb;
+  background: #fff;
+}
+
+.dock-mid {
+  height: 33vh;
+}
+
+.dock-tall {
+  height: 66vh;
+}
+
+.dock-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  background: #eef3f6;
+}
+
+.dock-bar .spacer {
+  flex: 1;
+}
+
+.dock-tab button[aria-selected="true"] {
+  font-weight: 600;
+}
+
+.dock-bar button[aria-pressed="true"] {
+  background: #cfd8dc;
+}
+
+.dock-content {
+  flex: 1;
+  overflow: auto;
+  padding: 4px 8px;
+}
+
+.report table {
+  border-collapse: collapse;
+  font-size: 0.9em;
+}
+
+.report th,
+.report td {
+  padding: 2px 8px;
+  border-bottom: 1px solid #eee;
+  text-align: left;
+}
+
+.report tfoot td {
+  font-weight: 600;
+  border-top: 1px solid #999;
+}
+
+.report-filters {
+  margin: 4px 0;
+  font-size: 0.9em;
+}
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 30%);
+  color: #000;
+}
+
+.dialog {
+  display: grid;
+  gap: 10px;
+  min-width: 320px;
+  padding: 16px 20px;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.dialog h2 {
+  margin: 0;
+  font-size: 1.1em;
+}
+
+.dialog-field {
+  display: grid;
+  gap: 4px;
+}
+
+.dialog-actions {
+  display: flex;
+  gap: 8px;
 }

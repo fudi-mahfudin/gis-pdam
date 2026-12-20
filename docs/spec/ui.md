@@ -102,6 +102,8 @@ A fixed field set per layer (no expression builder). Fields combine with AND, an
   3. **Asset Count:** Nodes per type, group-by Asset Status, Zone, Valve Kind, Operable.
   4. **Zone Summary** (fixed): one row per Zone with Pipe km, Customers per status, Valves and inoperable Valves, Bulk Meters, Supply Zone.
 - The result opens as a **Report: <name>** dock tab: a table with a total row, a "Filters applied: …" line, and Export XLSX. Active layer filters apply. There are no charts and no PDF.
+- *(S15)* Asset Count always groups by node type, so its group-by is 0–2 more fields. Installation decade reads "1990s" (1990–1999). Each report applies only its own layers' filters (Pipe Length: Pipes; Customer Count: Customers; Asset Count: each node type; Zone Summary: Pipes, Customers, Valves, Bulk Meters), and "Filters applied" names exactly those, or "none". Rerunning a report replaces its tab. A rejected run shows its rule code in the dialog.
+- *(S15)* The results dock is built here: tabs with a close button, and the three heights; it appears with its first tab.
 
 ## Export
 

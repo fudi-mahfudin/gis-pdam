@@ -15,7 +15,6 @@ export type NodeFeature = components["schemas"]["NodeFeature"];
 export type PipeAttributes = components["schemas"]["PipeAttributes"];
 export type NewNode = components["schemas"]["NewNode"];
 export type PipeEnd = components["schemas"]["PipeEnd"];
-export type RejectionBody = components["schemas"]["RejectionBody"];
 
 const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
