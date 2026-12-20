@@ -1,8 +1,8 @@
-import { Map as MapLibreMap, setWorkerUrl } from "maplibre-gl";
+import { Map as MapLibreMap, setWorkerUrl, type FilterSpecification } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { useEffect, useRef } from "react";
 import { layerVisibility, type LayerGroup } from "./layers";
-import { selectOnClick, showSelection } from "./selectOnClick";
+import { selectOnClick, showSelection, useSelection } from "./selectOnClick";
 import type { Selection } from "./selection";
 import { basemapVisibility, networkStyle, type Basemap } from "./style";
 
@@ -10,11 +10,22 @@ import { basemapVisibility, networkStyle, type Basemap } from "./style";
 // copy Vite emits.
 setWorkerUrl(workerUrl);
 
+/** The style layer filters to apply (`styleLayerFilters`), by style layer id. */
+export type LayerFilters = Record<string, FilterSpecification | undefined>;
+
 interface Props {
   basemap: Basemap;
   shown: ReadonlySet<LayerGroup>;
+  filters: LayerFilters;
   selection: Selection | null;
   onSelect: (selection: Selection | null) => void;
+}
+
+declare global {
+  interface Window {
+    /** The live map, for the end-to-end tests to query what it renders. */
+    pdamMap?: MapLibreMap;
+  }
 }
 
 function setVisibility(map: MapLibreMap, visibility: Record<string, "visible" | "none">): void {
@@ -23,18 +34,23 @@ function setVisibility(map: MapLibreMap, visibility: Record<string, "visible" | 
   }
 }
 
+function setFilters(map: MapLibreMap, filters: LayerFilters): void {
+  // setFilter re-evaluates the loaded tiles; it never refetches them (ui.md § Filters).
+  for (const [layer, filter] of Object.entries(filters)) map.setFilter(layer, filter ?? null);
+}
+
 /**
- * The MapLibre map over styles/network.json: the chosen basemap (attribution follows it) and the
- * network layers switched on in Layers & legend. A click selects the feature under it, and the
- * selection is highlighted.
+ * The MapLibre map over styles/network.json: the chosen basemap (attribution follows it), the
+ * network layers switched on in Layers & legend, and their filters. A click selects the feature
+ * under it, and the selection is highlighted.
  */
-export function NetworkMap({ basemap, shown, selection, onSelect }: Props) {
+export function NetworkMap({ basemap, shown, filters, selection, onSelect }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
   const chosen = useRef(basemap);
   const layers = useRef(shown);
-  const selected = useRef(selection);
-  const select = useRef(onSelect);
+  const filtered = useRef(filters);
+  const { selected, select } = useSelection(map, selection, onSelect);
 
   useEffect(() => {
     if (!container.current) return;
@@ -46,16 +62,20 @@ export function NetworkMap({ basemap, shown, selection, onSelect }: Props) {
       map.current = instance;
       setVisibility(instance, basemapVisibility(chosen.current));
       setVisibility(instance, layerVisibility(layers.current));
+      setFilters(instance, filtered.current);
       selectOnClick(instance, (picked) => {
         select.current(picked);
       });
       showSelection(instance, selected.current);
+      window.pdamMap = instance;
     });
     return () => {
       map.current = null;
+      delete window.pdamMap;
       instance.remove();
     };
-  }, []);
+    // Both are refs (stable): the map is still created once.
+  }, [select, selected]);
 
   useEffect(() => {
     chosen.current = basemap;
@@ -68,13 +88,9 @@ export function NetworkMap({ basemap, shown, selection, onSelect }: Props) {
   }, [shown]);
 
   useEffect(() => {
-    select.current = onSelect;
-  }, [onSelect]);
-
-  useEffect(() => {
-    selected.current = selection;
-    if (map.current) showSelection(map.current, selection);
-  }, [selection]);
+    filtered.current = filters;
+    if (map.current) setFilters(map.current, filters);
+  }, [filters]);
 
   return <div ref={container} className="map" data-testid="map" />;
 }

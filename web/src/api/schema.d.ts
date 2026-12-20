@@ -106,6 +106,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/filters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Filter Fields
+         * @description The filter fields of every filter layer, from `network.filter_options()`.
+         *
+         *     Keys are the filter layers (pipes, valves, junctions, hydrants, bulk_meters, pumps,
+         *     reservoirs, sources, customers), each with its fields in display order. Roles: all.
+         */
+        get: operations["endpoints_filters_filter_fields"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/nodes/{feature_id}": {
         parameters: {
             query?: never;
@@ -248,6 +271,31 @@ export interface components {
             /** Old */
             old: string | null;
         };
+        /**
+         * FilterField
+         * @description A filter field: a list of values (OR) or an inclusive {min, max} range.
+         */
+        FilterField: {
+            /** Field */
+            field: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "values" | "range";
+            /** Options */
+            options: components["schemas"]["FilterOption"][];
+            /** Property */
+            property: string;
+        };
+        /**
+         * FilterOption
+         * @description One option: `value` as a filter spec holds it, `code` as the tile property carries it.
+         */
+        FilterOption: {
+            code: components["schemas"]["OptionValue"];
+            value: components["schemas"]["OptionValue"];
+        };
         /** GolonganTarifRef */
         GolonganTarifRef: {
             /** Code */
@@ -351,6 +399,7 @@ export interface components {
             /** Node Type */
             node_type: string;
         };
+        OptionValue: boolean | number | string;
         /**
          * PipeDetail
          * @description A Pipe. Derived: length_m, start_node, end_node, customer_count, zone.
@@ -550,6 +599,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CustomerDetail"];
+                };
+            };
+        };
+    };
+    endpoints_filters_filter_fields: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: components["schemas"]["FilterField"][];
+                    };
                 };
             };
         };

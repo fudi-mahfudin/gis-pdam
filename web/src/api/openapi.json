@@ -227,6 +227,59 @@
         "title": "FieldChange",
         "type": "object"
       },
+      "FilterField": {
+        "description": "A filter field: a list of values (OR) or an inclusive {min, max} range.",
+        "properties": {
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "values",
+              "range"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/FilterOption"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "property": {
+            "title": "Property",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "kind",
+          "property",
+          "options"
+        ],
+        "title": "FilterField",
+        "type": "object"
+      },
+      "FilterOption": {
+        "description": "One option: `value` as a filter spec holds it, `code` as the tile property carries it.",
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/OptionValue"
+          },
+          "value": {
+            "$ref": "#/components/schemas/OptionValue"
+          }
+        },
+        "required": [
+          "value",
+          "code"
+        ],
+        "title": "FilterOption",
+        "type": "object"
+      },
       "GolonganTarifRef": {
         "properties": {
           "code": {
@@ -575,6 +628,19 @@
         ],
         "title": "NodeRef",
         "type": "object"
+      },
+      "OptionValue": {
+        "anyOf": [
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "integer"
+          },
+          {
+            "type": "string"
+          }
+        ]
       },
       "PipeDetail": {
         "description": "A Pipe. Derived: length_m, start_node, end_node, customer_count, zone.",
@@ -973,6 +1039,41 @@
         "summary": "Get Customer",
         "tags": [
           "features"
+        ]
+      }
+    },
+    "/api/filters": {
+      "get": {
+        "description": "The filter fields of every filter layer, from `network.filter_options()`.\n\nKeys are the filter layers (pipes, valves, junctions, hydrants, bulk_meters, pumps,\nreservoirs, sources, customers), each with its fields in display order. Roles: all.",
+        "operationId": "endpoints_filters_filter_fields",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "items": {
+                      "$ref": "#/components/schemas/FilterField"
+                    },
+                    "type": "array"
+                  },
+                  "title": "Response",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "Roles": []
+          }
+        ],
+        "summary": "Filter Fields",
+        "tags": [
+          "filters"
         ]
       }
     },

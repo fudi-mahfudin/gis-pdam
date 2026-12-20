@@ -126,3 +126,35 @@ body,
 .history-meta {
   color: #555;
 }
+
+.layer-filter summary {
+  cursor: pointer;
+}
+
+.layer-filter summary button {
+  margin-left: 6px;
+  font-size: 0.8em;
+}
+
+.filtered-badge {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: #ffd54f;
+  font-size: 0.8em;
+}
+
+.filter-field {
+  margin: 4px 0;
+  font-size: 0.9em;
+}
+
+.filter-field label {
+  display: inline-block;
+  margin-right: 8px;
+}
+
+.filter-range input {
+  width: 5em;
+  margin-left: 4px;
+}

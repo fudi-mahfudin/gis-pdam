@@ -1,4 +1,5 @@
 import type { Map as MapLibreMap } from "maplibre-gl";
+import { useEffect, useRef, type RefObject } from "react";
 import type { Layer } from "../api/client";
 import { highlightFilter, highlightLayers, pickFeature, type Selection } from "./selection";
 
@@ -27,4 +28,25 @@ export function showSelection(map: MapLibreMap, selection: Selection | null): vo
   for (const source of SOURCES) {
     map.setFilter(`selected-${source}`, highlightFilter(selection, source));
   }
+}
+
+/**
+ * Keeps the latest `selection` and `onSelect` for the map's load and click handlers, and
+ * redraws the highlight on `map` (once it is loaded) whenever the selection changes.
+ */
+export function useSelection(
+  map: RefObject<MapLibreMap | null>,
+  selection: Selection | null,
+  onSelect: (selection: Selection | null) => void,
+) {
+  const selected = useRef(selection);
+  const select = useRef(onSelect);
+  useEffect(() => {
+    select.current = onSelect;
+  }, [onSelect]);
+  useEffect(() => {
+    selected.current = selection;
+    if (map.current) showSelection(map.current, selection);
+  }, [map, selection]);
+  return { selected, select };
 }

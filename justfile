@@ -177,8 +177,9 @@ test-e2e:
         dataset=karawaci
     fi
     (cd web && pnpm install --frozen-lockfile --silent)
+    # E2E_COMPOSE (run from the repo root) lets Playwright query the stack's database.
     (cd web && E2E_BASE_URL="https://localhost:{{e2e_https_port}}" E2E_PASSWORD="e2e-password-123" \
-        E2E_DATASET=$dataset pnpm run e2e)
+        E2E_DATASET=$dataset E2E_COMPOSE="{{e2e_compose}}" pnpm run e2e)
 
 # `[perf]`: start a stack, load the dataset, run p95 per scenario with 5 concurrent clients, remove it.
 # The dataset file is PDAM_KARAWACI_GPKG (default: where `just fetch-data` puts it).
