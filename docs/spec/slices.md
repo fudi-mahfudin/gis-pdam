@@ -201,6 +201,8 @@ Acceptance lines name the test layer in brackets: `[db]` pytest against PostGIS,
 - Given a freshly loaded feature, History shows "Loaded from karawaci.gpkg on <date>". `[api]`
 - Viewers get 403 on any write route, and the Admin group can reach `/admin/`. `[api]`
 
+*(S6)* S6 adds no `/api` write route, so the `[api]` 403 test enumerates the unsafe operations of the OpenAPI document (all but `auth`) and covers each route later slices add; for `/admin/` it checks that an Editor's or Viewer's write is refused with 403 and changes nothing.
+
 **Demo:** log in as viewer → click a Valve, a Pipe and a Customer → open History → edit a Zone name in admin → see it in History.
 
 ## S7 · Editing I: draw & split (ADR 0004 gate)

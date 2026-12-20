@@ -52,6 +52,38 @@ export async function colouredShare(page: Page, matches: (rgb: Rgb) => boolean):
   return hits / (png.width * png.height);
 }
 
+/** Whether the pixel at (x, y) of a screenshot matches. */
+function pixelMatches(png: PNG, x: number, y: number, matches: (rgb: Rgb) => boolean): boolean {
+  const i = (y * png.width + x) * 4;
+  const [r = 0, g = 0, b = 0] = png.data.subarray(i, i + 3);
+  return matches([r, g, b]);
+}
+
+/**
+ * A point on the map (relative to it) whose 5×5 neighbourhood all `matches`, so a click there
+ * lands on the feature drawn in that colour; null if none is drawn.
+ */
+export async function findDrawn(
+  page: Page,
+  matches: (rgb: Rgb) => boolean,
+): Promise<{ x: number; y: number } | null> {
+  const png = PNG.sync.read(await page.getByTestId("map").screenshot());
+  const scale = png.width / ((await page.getByTestId("map").boundingBox())?.width ?? png.width);
+  for (let y = 2; y < png.height - 2; y++) {
+    for (let x = 2; x < png.width - 2; x++) {
+      let all = true;
+      for (let dy = -2; dy <= 2 && all; dy++) {
+        for (let dx = -2; dx <= 2 && all; dx++) all = pixelMatches(png, x + dx, y + dy, matches);
+      }
+      if (all) return { x: x / scale, y: y / scale };
+    }
+  }
+  return null;
+}
+
+/** The Primary Distribution Pipe red (#e31a1c). */
+export const isPrimaryRed = ([r, g, b]: Rgb): boolean => r - g > 80 && r - b > 80;
+
 /** Share of the map's pixels tinted by the Zone colour (#1f78b4). */
 export function zoneColouredShare(page: Page): Promise<number> {
   return colouredShare(page, ([r, , b]) => b - r > 20);
@@ -59,7 +91,7 @@ export function zoneColouredShare(page: Page): Promise<number> {
 
 /** Share of the map's pixels drawn in the Primary Distribution Pipe red (#e31a1c). */
 export function primaryPipeShare(page: Page): Promise<number> {
-  return colouredShare(page, ([r, g, b]) => r - g > 80 && r - b > 80);
+  return colouredShare(page, isPrimaryRed);
 }
 
 /** The e2e stack holds the Karawaci dataset (`just test-e2e` loads it when it is present). */

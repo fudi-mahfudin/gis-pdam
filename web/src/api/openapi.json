@@ -19,6 +19,713 @@
         "title": "Credentials",
         "type": "object"
       },
+      "CustomerDetail": {
+        "description": "A Customer, name and address included (never in tiles). Derived: zone.",
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "connection_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connection Date"
+          },
+          "customer_status": {
+            "title": "Customer Status",
+            "type": "string"
+          },
+          "geometry": {
+            "additionalProperties": true,
+            "title": "Geometry",
+            "type": "object"
+          },
+          "golongan_tarif": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GolonganTarifRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "legacy_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Legacy Code"
+          },
+          "meter_brand": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meter Brand"
+          },
+          "meter_installation_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meter Installation Year"
+          },
+          "meter_serial": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meter Serial"
+          },
+          "meter_size": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meter Size"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "nomor_sambungan": {
+            "title": "Nomor Sambungan",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "pipe": {
+            "$ref": "#/components/schemas/PipeRef"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "zone": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ZoneRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "geometry",
+          "nomor_sambungan",
+          "name",
+          "address",
+          "golongan_tarif",
+          "customer_status",
+          "connection_date",
+          "meter_serial",
+          "meter_size",
+          "meter_brand",
+          "meter_installation_year",
+          "pipe",
+          "zone",
+          "legacy_code",
+          "notes"
+        ],
+        "title": "CustomerDetail",
+        "type": "object"
+      },
+      "FieldChange": {
+        "description": "One changed attribute, as text (NULL for an empty value).",
+        "properties": {
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "new": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New"
+          },
+          "old": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old"
+          }
+        },
+        "required": [
+          "field",
+          "old",
+          "new"
+        ],
+        "title": "FieldChange",
+        "type": "object"
+      },
+      "GolonganTarifRef": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kelompok": {
+            "title": "Kelompok",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "kelompok"
+        ],
+        "title": "GolonganTarifRef",
+        "type": "object"
+      },
+      "HistoryEntry": {
+        "description": "One Edit History entry. `change` is created, updated, deleted or loaded; `file` is the\nloaded file name on a loaded entry.",
+        "properties": {
+          "actor": {
+            "title": "Actor",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "change": {
+            "enum": [
+              "created",
+              "updated",
+              "deleted",
+              "loaded"
+            ],
+            "title": "Change",
+            "type": "string"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/FieldChange"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          },
+          "geometry_changed": {
+            "title": "Geometry Changed",
+            "type": "boolean"
+          },
+          "operation": {
+            "title": "Operation",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "actor",
+          "operation",
+          "change",
+          "changes",
+          "geometry_changed",
+          "file"
+        ],
+        "title": "HistoryEntry",
+        "type": "object"
+      },
+      "Layer": {
+        "description": "A layer whose features can be selected.",
+        "enum": [
+          "pipes",
+          "nodes",
+          "customers",
+          "zones"
+        ],
+        "title": "Layer",
+        "type": "string"
+      },
+      "NodeDetail": {
+        "description": "A Node; only its type's own attributes are set. Derived: connected_pipes, zone.",
+        "properties": {
+          "asset_code": {
+            "title": "Asset Code",
+            "type": "string"
+          },
+          "asset_status": {
+            "title": "Asset Status",
+            "type": "string"
+          },
+          "capacity_lps": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity Lps"
+          },
+          "capacity_m3": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity M3"
+          },
+          "connected_pipes": {
+            "items": {
+              "$ref": "#/components/schemas/PipeRef"
+            },
+            "title": "Connected Pipes",
+            "type": "array"
+          },
+          "diameter_mm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diameter Mm"
+          },
+          "geometry": {
+            "additionalProperties": true,
+            "title": "Geometry",
+            "type": "object"
+          },
+          "head_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Head M"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "installation_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installation Year"
+          },
+          "legacy_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Legacy Code"
+          },
+          "metered_zone": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ZoneRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "node_type": {
+            "title": "Node Type",
+            "type": "string"
+          },
+          "normal_position": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Normal Position"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "operable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operable"
+          },
+          "reservoir_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reservoir Type"
+          },
+          "serial": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serial"
+          },
+          "valve_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valve Kind"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "zone": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ZoneRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "geometry",
+          "asset_code",
+          "asset_status",
+          "installation_year",
+          "legacy_code",
+          "notes",
+          "node_type",
+          "valve_kind",
+          "normal_position",
+          "operable",
+          "diameter_mm",
+          "serial",
+          "metered_zone",
+          "capacity_lps",
+          "head_m",
+          "capacity_m3",
+          "reservoir_type",
+          "name",
+          "connected_pipes",
+          "zone"
+        ],
+        "title": "NodeDetail",
+        "type": "object"
+      },
+      "NodeRef": {
+        "properties": {
+          "asset_code": {
+            "title": "Asset Code",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "node_type": {
+            "title": "Node Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "asset_code",
+          "node_type"
+        ],
+        "title": "NodeRef",
+        "type": "object"
+      },
+      "PipeDetail": {
+        "description": "A Pipe. Derived: length_m, start_node, end_node, customer_count, zone.",
+        "properties": {
+          "asset_code": {
+            "title": "Asset Code",
+            "type": "string"
+          },
+          "asset_status": {
+            "title": "Asset Status",
+            "type": "string"
+          },
+          "customer_count": {
+            "title": "Customer Count",
+            "type": "integer"
+          },
+          "distribution_order": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distribution Order"
+          },
+          "end_node": {
+            "$ref": "#/components/schemas/NodeRef"
+          },
+          "geometry": {
+            "additionalProperties": true,
+            "title": "Geometry",
+            "type": "object"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "installation_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installation Year"
+          },
+          "legacy_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Legacy Code"
+          },
+          "length_m": {
+            "title": "Length M",
+            "type": "number"
+          },
+          "material": {
+            "title": "Material",
+            "type": "string"
+          },
+          "nominal_diameter_mm": {
+            "title": "Nominal Diameter Mm",
+            "type": "integer"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "pipe_class": {
+            "title": "Pipe Class",
+            "type": "string"
+          },
+          "start_node": {
+            "$ref": "#/components/schemas/NodeRef"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "zone": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ZoneRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "geometry",
+          "asset_code",
+          "asset_status",
+          "installation_year",
+          "legacy_code",
+          "notes",
+          "pipe_class",
+          "distribution_order",
+          "material",
+          "nominal_diameter_mm",
+          "length_m",
+          "start_node",
+          "end_node",
+          "customer_count",
+          "zone"
+        ],
+        "title": "PipeDetail",
+        "type": "object"
+      },
+      "PipeRef": {
+        "properties": {
+          "asset_code": {
+            "title": "Asset Code",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "pipe_class": {
+            "title": "Pipe Class",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "asset_code",
+          "pipe_class"
+        ],
+        "title": "PipeRef",
+        "type": "object"
+      },
       "Role": {
         "description": "A role is the name of the Django group that grants it. Ordered from most to least.",
         "enum": [
@@ -45,6 +752,76 @@
           "role"
         ],
         "title": "Session",
+        "type": "object"
+      },
+      "ZoneDetail": {
+        "description": "A Zone (its attributes are edited in Django admin).",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "geometry": {
+            "additionalProperties": true,
+            "title": "Geometry",
+            "type": "object"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "supply_zone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supply Zone"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "geometry",
+          "code",
+          "name",
+          "supply_zone"
+        ],
+        "title": "ZoneDetail",
+        "type": "object"
+      },
+      "ZoneRef": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name"
+        ],
+        "title": "ZoneRef",
         "type": "object"
       }
     },
@@ -158,6 +935,217 @@
         "summary": "Me",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/customers/{feature_id}": {
+      "get": {
+        "description": "One Customer with name, address, Golongan Tarif, Pipe and Zone. Roles: all.",
+        "operationId": "getCustomer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "feature_id",
+            "required": true,
+            "schema": {
+              "title": "Feature Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerDetail"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "Roles": []
+          }
+        ],
+        "summary": "Get Customer",
+        "tags": [
+          "features"
+        ]
+      }
+    },
+    "/api/nodes/{feature_id}": {
+      "get": {
+        "description": "One Node with its connected Pipes and Zone. Roles: all.",
+        "operationId": "getNode",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "feature_id",
+            "required": true,
+            "schema": {
+              "title": "Feature Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NodeDetail"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "Roles": []
+          }
+        ],
+        "summary": "Get Node",
+        "tags": [
+          "features"
+        ]
+      }
+    },
+    "/api/pipes/{feature_id}": {
+      "get": {
+        "description": "One Pipe with its length, Start/End Node, Customer count and Zone. Roles: all.",
+        "operationId": "getPipe",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "feature_id",
+            "required": true,
+            "schema": {
+              "title": "Feature Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PipeDetail"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "Roles": []
+          }
+        ],
+        "summary": "Get Pipe",
+        "tags": [
+          "features"
+        ]
+      }
+    },
+    "/api/zones/{feature_id}": {
+      "get": {
+        "description": "One Zone. Roles: all.",
+        "operationId": "getZone",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "feature_id",
+            "required": true,
+            "schema": {
+              "title": "Feature Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZoneDetail"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "Roles": []
+          }
+        ],
+        "summary": "Get Zone",
+        "tags": [
+          "features"
+        ]
+      }
+    },
+    "/api/{layer}/{feature_id}/history": {
+      "get": {
+        "description": "The Edit History of one feature, newest first; 404 if it has none. Roles: all.",
+        "operationId": "getHistory",
+        "parameters": [
+          {
+            "description": "A layer whose features can be selected.",
+            "in": "path",
+            "name": "layer",
+            "required": true,
+            "schema": {
+              "description": "A layer whose features can be selected.",
+              "enum": [
+                "pipes",
+                "nodes",
+                "customers",
+                "zones"
+              ],
+              "title": "Layer",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "feature_id",
+            "required": true,
+            "schema": {
+              "title": "Feature Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/HistoryEntry"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "Roles": []
+          }
+        ],
+        "summary": "Get History",
+        "tags": [
+          "features"
         ]
       }
     }

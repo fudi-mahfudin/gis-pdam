@@ -86,6 +86,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/customers/{feature_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Customer
+         * @description One Customer with name, address, Golongan Tarif, Pipe and Zone. Roles: all.
+         */
+        get: operations["getCustomer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/nodes/{feature_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Node
+         * @description One Node with its connected Pipes and Zone. Roles: all.
+         */
+        get: operations["getNode"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pipes/{feature_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Pipe
+         * @description One Pipe with its length, Start/End Node, Customer count and Zone. Roles: all.
+         */
+        get: operations["getPipe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/zones/{feature_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Zone
+         * @description One Zone. Roles: all.
+         */
+        get: operations["getZone"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/{layer}/{feature_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get History
+         * @description The Edit History of one feature, newest first; 404 if it has none. Roles: all.
+         */
+        get: operations["getHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -96,6 +196,208 @@ export interface components {
             password: string;
             /** Username */
             username: string;
+        };
+        /**
+         * CustomerDetail
+         * @description A Customer, name and address included (never in tiles). Derived: zone.
+         */
+        CustomerDetail: {
+            /** Address */
+            address: string | null;
+            /** Connection Date */
+            connection_date: string | null;
+            /** Customer Status */
+            customer_status: string;
+            /** Geometry */
+            geometry: {
+                [key: string]: unknown;
+            };
+            golongan_tarif: components["schemas"]["GolonganTarifRef"] | null;
+            /** Id */
+            id: number;
+            /** Legacy Code */
+            legacy_code: string | null;
+            /** Meter Brand */
+            meter_brand: string | null;
+            /** Meter Installation Year */
+            meter_installation_year: number | null;
+            /** Meter Serial */
+            meter_serial: string | null;
+            /** Meter Size */
+            meter_size: string | null;
+            /** Name */
+            name: string | null;
+            /** Nomor Sambungan */
+            nomor_sambungan: string;
+            /** Notes */
+            notes: string | null;
+            pipe: components["schemas"]["PipeRef"];
+            /** Version */
+            version: number;
+            zone: components["schemas"]["ZoneRef"] | null;
+        };
+        /**
+         * FieldChange
+         * @description One changed attribute, as text (NULL for an empty value).
+         */
+        FieldChange: {
+            /** Field */
+            field: string;
+            /** New */
+            new: string | null;
+            /** Old */
+            old: string | null;
+        };
+        /** GolonganTarifRef */
+        GolonganTarifRef: {
+            /** Code */
+            code: string;
+            /** Id */
+            id: number;
+            /** Kelompok */
+            kelompok: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * HistoryEntry
+         * @description One Edit History entry. `change` is created, updated, deleted or loaded; `file` is the
+         *     loaded file name on a loaded entry.
+         */
+        HistoryEntry: {
+            /** Actor */
+            actor: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Change
+             * @enum {string}
+             */
+            change: "created" | "updated" | "deleted" | "loaded";
+            /** Changes */
+            changes: components["schemas"]["FieldChange"][];
+            /** File */
+            file: string | null;
+            /** Geometry Changed */
+            geometry_changed: boolean;
+            /** Operation */
+            operation: string;
+        };
+        /**
+         * Layer
+         * @description A layer whose features can be selected.
+         * @enum {string}
+         */
+        Layer: "pipes" | "nodes" | "customers" | "zones";
+        /**
+         * NodeDetail
+         * @description A Node; only its type's own attributes are set. Derived: connected_pipes, zone.
+         */
+        NodeDetail: {
+            /** Asset Code */
+            asset_code: string;
+            /** Asset Status */
+            asset_status: string;
+            /** Capacity Lps */
+            capacity_lps: number | null;
+            /** Capacity M3 */
+            capacity_m3: number | null;
+            /** Connected Pipes */
+            connected_pipes: components["schemas"]["PipeRef"][];
+            /** Diameter Mm */
+            diameter_mm: number | null;
+            /** Geometry */
+            geometry: {
+                [key: string]: unknown;
+            };
+            /** Head M */
+            head_m: number | null;
+            /** Id */
+            id: number;
+            /** Installation Year */
+            installation_year: number | null;
+            /** Legacy Code */
+            legacy_code: string | null;
+            metered_zone: components["schemas"]["ZoneRef"] | null;
+            /** Name */
+            name: string | null;
+            /** Node Type */
+            node_type: string;
+            /** Normal Position */
+            normal_position: string | null;
+            /** Notes */
+            notes: string | null;
+            /** Operable */
+            operable: boolean | null;
+            /** Reservoir Type */
+            reservoir_type: string | null;
+            /** Serial */
+            serial: string | null;
+            /** Valve Kind */
+            valve_kind: string | null;
+            /** Version */
+            version: number;
+            zone: components["schemas"]["ZoneRef"] | null;
+        };
+        /** NodeRef */
+        NodeRef: {
+            /** Asset Code */
+            asset_code: string;
+            /** Id */
+            id: number;
+            /** Node Type */
+            node_type: string;
+        };
+        /**
+         * PipeDetail
+         * @description A Pipe. Derived: length_m, start_node, end_node, customer_count, zone.
+         */
+        PipeDetail: {
+            /** Asset Code */
+            asset_code: string;
+            /** Asset Status */
+            asset_status: string;
+            /** Customer Count */
+            customer_count: number;
+            /** Distribution Order */
+            distribution_order: string | null;
+            end_node: components["schemas"]["NodeRef"];
+            /** Geometry */
+            geometry: {
+                [key: string]: unknown;
+            };
+            /** Id */
+            id: number;
+            /** Installation Year */
+            installation_year: number | null;
+            /** Legacy Code */
+            legacy_code: string | null;
+            /** Length M */
+            length_m: number;
+            /** Material */
+            material: string;
+            /** Nominal Diameter Mm */
+            nominal_diameter_mm: number;
+            /** Notes */
+            notes: string | null;
+            /** Pipe Class */
+            pipe_class: string;
+            start_node: components["schemas"]["NodeRef"];
+            /** Version */
+            version: number;
+            zone: components["schemas"]["ZoneRef"] | null;
+        };
+        /** PipeRef */
+        PipeRef: {
+            /** Asset Code */
+            asset_code: string;
+            /** Id */
+            id: number;
+            /** Pipe Class */
+            pipe_class: string;
         };
         /**
          * Role
@@ -111,6 +413,35 @@ export interface components {
             role: components["schemas"]["Role"];
             /** Username */
             username: string;
+        };
+        /**
+         * ZoneDetail
+         * @description A Zone (its attributes are edited in Django admin).
+         */
+        ZoneDetail: {
+            /** Code */
+            code: string;
+            /** Geometry */
+            geometry: {
+                [key: string]: unknown;
+            };
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Supply Zone */
+            supply_zone: string | null;
+            /** Version */
+            version: number;
+        };
+        /** ZoneRef */
+        ZoneRef: {
+            /** Code */
+            code: string;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
         };
     };
     responses: never;
@@ -197,6 +528,118 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Session"];
+                };
+            };
+        };
+    };
+    getCustomer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                feature_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerDetail"];
+                };
+            };
+        };
+    };
+    getNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                feature_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NodeDetail"];
+                };
+            };
+        };
+    };
+    getPipe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                feature_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipeDetail"];
+                };
+            };
+        };
+    };
+    getZone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                feature_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZoneDetail"];
+                };
+            };
+        };
+    };
+    getHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A layer whose features can be selected. */
+                layer: "pipes" | "nodes" | "customers" | "zones";
+                feature_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryEntry"][];
                 };
             };
         };

@@ -67,14 +67,14 @@ Django Ninja produces a typed OpenAPI document. `web/` uses a client generated f
 
 | Endpoint | Roles | Purpose |
 |---|---|---|
-| `GET /api/{layer}/{id}` | all | One feature with derived values; `layer` ∈ pipes, nodes, customers, zones |
+| `GET /api/{layer}/{id}` | all | One feature with derived values; `layer` ∈ pipes, nodes, customers, zones. *(S6)* One typed route per layer (`getPipe`, `getNode`, `getCustomer`, `getZone`) over `network.feature()`; 404 for an unknown id |
 | `GET /api/{layer}?bbox=` | editor, admin | GeoJSON for the snapping index in Edit Mode |
 | `POST /api/{layer}` | editor, admin | Create (Pipe, Node, Customer). Returns a change set |
 | `PATCH /api/{layer}/{id}` | editor, admin | Attributes and/or geometry; body carries `version`. Returns a change set |
 | `DELETE /api/{layer}/{id}?version=` | editor, admin | Delete; a Node delete auto-merges or replaces with a Junction. Returns a change set |
 | `POST /api/pipes/{id}/insert-node` | editor, admin | Split a Pipe with a new Node of the given type at a point |
 | `POST /api/customers/move-to-nearest` | editor, admin | Move a Pipe's Customers to the nearest eligible Pipe, then retry the original operation (50 m limit) |
-| `GET /api/{layer}/{id}/history` | all | Edit History of a feature |
+| `GET /api/{layer}/{id}/history` | all | Edit History of a feature. *(S6)* `network.feature_history()`; 404 when the feature has no history |
 | `POST /api/analysis/isolation` | all | `{pipe_id, failed_valve_ids[]}` → `{valves, isolated_pipes, unsupplied_pipes, customers}` |
 | `POST /api/analysis/trace` | all | `{feature, direction: upstream\|downstream}` |
 | `GET /api/search?q=&limit=` | all | `network.search()`; lat/lon paste is handled in the browser |
@@ -83,7 +83,7 @@ Django Ninja produces a typed OpenAPI document. `web/` uses a client generated f
 | `POST /api/export` | all | Header Export (layers, scope, filters, GPKG/XLSX); written to `export_log` |
 | `POST /api/export/table` | all | XLSX of a dock table (including the multi-sheet isolation export); written to `export_log` |
 | `GET /tiles/{layer}/{z}/{x}/{y}.pbf` | all | Calls `network.tile_<layer>(z, x, y)`; no cache |
-| `/admin/` | admin | Django admin: users, groups, password reset, Golongan Tarif, read-only `export_log` |
+| `/admin/` | admin | Django admin: users, groups, password reset, Golongan Tarif, Zone attributes, read-only `export_log`. *(S6)* A signed-in Editor or Viewer gets 403. Zone and Golongan Tarif writes go through `api/network/writes.py` (`app.user`, operation `admin`); nothing is deleted there, and Zones are not added there |
 | `GET /healthz` | none | API + DB check; backs the Compose healthcheck |
 
 ## Tiles and basemap

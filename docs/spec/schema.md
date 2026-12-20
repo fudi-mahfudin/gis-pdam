@@ -109,6 +109,8 @@ The implementing slice may add codes. It adds each one to this table along with 
 
 - **`network.audit_log`** (`table_name`, `feature_id`, `op` I/U/D, `actor`, `at`, `txid`, `old jsonb`, `new jsonb`): written by one generic trigger on every `network` feature table. It **includes geometry**. `actor = coalesce(nullif(current_setting('app.user', true), ''), current_user)`: a session that once set `app.user` reads `''`, not NULL, in later transactions. It is append-only (`network_editor` has no UPDATE/DELETE on it) and kept forever.
 - **`network.audit_tx`** (`txid`, `actor`, `at`, `operation`, `source`): one row per transaction, labelling it (`insert-node`, `delete-pipe`, `edit`, `move-customers`, `load`, …, or `direct` for QGIS/DBeaver writes). The writer names the operation with `set_config('app.operation', '<name>', true)`; unset means `direct`. A split therefore reads as one operation.
+- *(S6)* Edits in Django admin (Zone attributes, Golongan Tarif) are labelled `admin`.
+- *(S6)* **History of a loaded feature:** the Load writes no per-row audit, so a feature whose `audit_log` has no `I` row came in with the latest Load, and its History ends with "Loaded from <file> on <date>" (`file` = `audit_tx.source` without its ` sha256:…` suffix). Changed reference fields (`pipe_id`, `start_node_id`, …) show the ids, not Asset Codes.
 - **Load:** one `audit_tx` with `operation = 'load'` and `source` = file name + SHA-256. Per-row audit is skipped through the setting `app.skip_audit = on`, which only the loader role may use: any other role writing with it set is rejected (`insufficient_privilege`). Every loaded feature starts at `version = 1`.
 - **`export_log`** (actor, at, kind header/table/report, layers or table name, scope, filters, row counts): kept separate from `audit_log` and purged after 2 years. Admin-only and read-only in Django admin.
 
@@ -138,6 +140,8 @@ The implementing slice may add codes. It adds each one to this table along with 
 | Function | Purpose |
 |---|---|
 | `network.tile_<layer>(z, x, y)` | `STABLE` MVT per layer, zoom-gated, filter fields as properties |
+| `network.feature(layer, id)` | *(S6)* One feature as jsonb with its derived values (length, Start/End Node, Customer count, connected Pipes, Golongan Tarif, Pipe, Zone) and GeoJSON in EPSG:4326; NULL if absent |
+| `network.feature_history(layer, id)` | *(S6)* The Edit History of one feature, newest first: `at, actor, operation, change (created/updated/deleted/loaded), changes [{field, old, new}], geometry_changed, file`. Changes never list `geom`, `version` or `length_m` |
 | `network.pipe_zone_id(geom)`, `network.point_zone_id(geom)` | The derived Zone of a Pipe (most of its length) or of a Node/Customer; NULL outside every Zone |
 | `network.search(q, limit)` | pg_trgm case-insensitive substring over the search keys (see [ui.md § Search](ui.md#search)); exact code matches rank first |
 | `network.<layer>_filtered(spec jsonb)` | One per layer; the only place a filter spec becomes SQL. Used by Export and reports |

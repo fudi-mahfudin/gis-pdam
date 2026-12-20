@@ -86,3 +86,43 @@ body,
   height: 12px;
   border-radius: 2px;
 }
+
+.feature-form {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: 120px 1fr auto;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85em;
+}
+
+.form-row input[readonly] {
+  border: 1px solid #ddd;
+  background: #f7f7f7;
+  padding: 2px 4px;
+  min-width: 0;
+}
+
+.derived {
+  color: #777;
+  font-size: 0.8em;
+}
+
+.history-entries {
+  list-style: none;
+  padding: 0;
+  font-size: 0.85em;
+}
+
+.history-entry {
+  margin-bottom: 6px;
+}
+
+.history-meta {
+  color: #555;
+}

@@ -30,6 +30,7 @@ INSTALLED_APPS = [
     "endpoints",
     "tiles",
     "load",
+    "network",
 ]
 
 MIDDLEWARE = [

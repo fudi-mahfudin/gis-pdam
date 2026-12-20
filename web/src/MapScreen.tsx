@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { api, type Session } from "./api/client";
+import { FeatureSection } from "./feature/FeatureSection";
 import { BasemapPicker } from "./map/BasemapPicker";
 import { LAYER_GROUPS, type LayerGroup } from "./map/layers";
 import { LayersLegend } from "./map/LayersLegend";
 import { NetworkMap } from "./map/NetworkMap";
+import type { Selection } from "./map/selection";
 import type { Basemap } from "./map/style";
 import { strings } from "./strings";
 
@@ -15,6 +17,7 @@ interface Props {
 /** The main screen: header, left sidebar and the full-width map (docs/spec/ui.md § Layout). */
 export function MapScreen({ session, onSignedOut }: Props) {
   const [basemap, setBasemap] = useState<Basemap>("osm");
+  const [selection, setSelection] = useState<Selection | null>(null);
   const [shown, setShown] = useState<ReadonlySet<LayerGroup>>(() => new Set(LAYER_GROUPS));
 
   function toggle(group: LayerGroup) {
@@ -43,13 +46,14 @@ export function MapScreen({ session, onSignedOut }: Props) {
         </button>
       </header>
       <aside className="sidebar">
+        <FeatureSection selection={selection} />
         <section aria-label={strings.layers.title}>
           <h2>{strings.layers.title}</h2>
           <LayersLegend shown={shown} onToggle={toggle} />
           <BasemapPicker value={basemap} onChange={setBasemap} />
         </section>
       </aside>
-      <NetworkMap basemap={basemap} shown={shown} />
+      <NetworkMap basemap={basemap} shown={shown} selection={selection} onSelect={setSelection} />
     </div>
   );
 }

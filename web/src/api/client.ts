@@ -3,6 +3,12 @@ import type { components, paths } from "./schema";
 
 export type Session = components["schemas"]["Session"];
 export type Role = components["schemas"]["Role"];
+export type Layer = components["schemas"]["Layer"];
+export type PipeDetail = components["schemas"]["PipeDetail"];
+export type NodeDetail = components["schemas"]["NodeDetail"];
+export type CustomerDetail = components["schemas"]["CustomerDetail"];
+export type ZoneDetail = components["schemas"]["ZoneDetail"];
+export type HistoryEntry = components["schemas"]["HistoryEntry"];
 
 const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
