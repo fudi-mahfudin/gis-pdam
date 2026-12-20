@@ -40,6 +40,7 @@ MIRRORS = [
     "https://overpass.private.coffee/api/interpreter",
     "https://overpass-api.de/api/interpreter",
 ]
+USER_AGENT = "pdam-generator/0.1 (synthetic dataset build)"
 BBOX = {"karawaci": "-6.225,106.565,-6.150,106.650"}
 HIGHWAYS = "trunk|primary|secondary|tertiary|residential|living_street"
 EXCLUDED_LANDUSE = "industrial|cemetery|reservoir|basin"
@@ -132,8 +133,10 @@ def _from_release(url: str, pinned: str) -> bytes | None:
 def _overpass(area: Area, selection: str) -> dict[str, Any]:
     body = urllib.parse.urlencode({"data": query(area, selection)}).encode()
     for mirror in MIRRORS:
+        # overpass-api.de refuses the default Python-urllib User-Agent with 406.
+        request = urllib.request.Request(mirror, data=body, headers={"User-Agent": USER_AGENT})
         try:
-            with urllib.request.urlopen(mirror, data=body, timeout=300) as response:
+            with urllib.request.urlopen(request, timeout=300) as response:
                 result: dict[str, Any] = json.load(response)
             if "remark" not in result:  # a runtime error (out of memory) comes as a remark
                 return result
