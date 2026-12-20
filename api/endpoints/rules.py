@@ -2,7 +2,8 @@
 
 A rejection carries its rule code in DETAIL, and may name its features in HINT as
 `{"feature_ids": [...]}` (`network.reject(rule, message, feature_ids)`). It becomes 422
-`{rule, message, feature_ids}`, or 409 for `STALE_VERSION`. Any other database error is not ours to guess at and stays a 500.
+`{rule, message, feature_ids}`, or 409 for `STALE_VERSION`. Any other database error is not
+ours to guess at and stays a 500.
 """
 
 import json
