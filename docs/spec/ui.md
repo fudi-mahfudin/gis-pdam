@@ -72,6 +72,7 @@ Desktop only, minimum 1366×768.
 - **Pipes:** Asset Code, effect (Isolated / Loses supply / Upstream / Downstream), Class, Ø, Material, Customer count.
 - Analysis always uses the whole network and ignores filters.
 - *(S10)* A new isolation opens *Summary & Valves*; ticking a Valve updates the three tabs in place, so the user stays on the tab they read. Clicking a Valve chip zooms to and selects that Valve. Clear (or the user's own write) closes the three tabs. Every write path in `web/` calls `networkChanged()` (`web/src/analysis/networkChanges.ts`) once per change set; S10 has no write path yet, so S8 wires it and adds its `[e2e]` test.
+- *(S11)* **↑ Upstream** / **↓ Downstream** sit under the form of a selected Pipe or Node. A trace opens the *Pipes (n)* tab (effect Upstream or Downstream, a line saying which, and **Clear**) and draws its Pipes as a green line and its Nodes as green dots; Upstream and Downstream both use green. One analysis result shows at a time: a trace clears an isolation and the other way round. Clear or the user's own write clears the trace (the write with the same toast).
 
 ## Search
 

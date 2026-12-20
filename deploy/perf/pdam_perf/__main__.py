@@ -21,6 +21,7 @@ SCENARIOS: dict[str, tuple[Callable[[scenarios.Run], list[float]], float]] = {
     "search-as-you-type": (scenarios.search_as_you_type, 0.200),
     "zone summary": (scenarios.zone_summary, 2.0),
     "valve isolation": (isolation.valve_isolation, 1.0),
+    "trace": (isolation.trace, 1.0),
     "validation report": (validation.validation_report, 10.0),
 }
 

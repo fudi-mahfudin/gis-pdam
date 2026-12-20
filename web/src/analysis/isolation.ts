@@ -1,4 +1,5 @@
 import type { AnalysisPipe, AnalysisValve, IsolationResult } from "../api/client";
+import { ids, NO_HIGHLIGHT, type AnalysisHighlight } from "./highlight";
 
 /** The counts the Summary & Valves tab shows (docs/spec/ui.md § Valve Isolation and trace). */
 export interface IsolationCounts {
@@ -42,8 +43,8 @@ export function withFailed(failed: readonly number[], id: number, checked: boole
   return [...next].sort((a, b) => a - b);
 }
 
-/** What happens to a Pipe in the result: isolated, or it loses supply. */
-export type PipeEffect = "isolated" | "unsupplied";
+/** What happens to a Pipe in an analysis result (the Pipes tab's effect column). */
+export type PipeEffect = "isolated" | "unsupplied" | "upstream" | "downstream";
 
 export interface PipeRow {
   pipe: AnalysisPipe;
@@ -58,18 +59,10 @@ export function pipeRows(result: IsolationResult): PipeRow[] {
   ];
 }
 
-/** The feature ids each isolation highlight draws on the map. */
-export interface IsolationHighlight {
-  isolatedPipes: number[];
-  unsuppliedPipes: number[];
-  valves: number[];
-  failedValves: number[];
-  customers: number[];
-}
-
-export function isolationHighlight(result: IsolationResult): IsolationHighlight {
-  const ids = (features: readonly { id: number }[]) => features.map(({ id }) => id);
+/** What an isolation draws on the map. */
+export function isolationHighlight(result: IsolationResult): AnalysisHighlight {
   return {
+    ...NO_HIGHLIGHT,
     isolatedPipes: ids(result.isolated_pipes),
     unsuppliedPipes: ids(result.unsupplied_pipes),
     valves: ids(result.valves),

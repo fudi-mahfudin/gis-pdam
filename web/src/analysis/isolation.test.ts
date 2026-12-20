@@ -92,6 +92,8 @@ describe("isolationHighlight", () => {
       valves: [1, 4],
       failedValves: [3],
       customers: [7],
+      tracePipes: [],
+      traceNodes: [],
     });
   });
 });

@@ -1,13 +1,14 @@
 import type { FilterSpecification, LayerSpecification } from "maplibre-gl";
-import type { IsolationHighlight } from "../analysis/isolation";
+import type { AnalysisHighlight } from "../analysis/highlight";
 
 // docs/spec/ui.md § Valve Isolation and trace: isolated Pipes red, Pipes that additionally
 // lose supply orange, Valves to close as large yellow rings, failed Valves as black rings, and
-// a halo on affected Customers.
+// a halo on affected Customers; a trace (its path or affected set) green.
 const RED = "#d50000";
 const ORANGE = "#ff8f00";
 const YELLOW = "#ffd600";
 const BLACK = "#000000";
+const GREEN = "#00c853";
 
 const pipeLine = (id: string, colour: string): LayerSpecification => ({
   id,
@@ -43,6 +44,14 @@ export function analysisLayers(): LayerSpecification[] {
       "source-layer": "customers",
       paint: { "circle-radius": 9, "circle-color": RED, "circle-opacity": 0.3, "circle-blur": 0.4 },
     },
+    pipeLine("analysis-trace-pipes", GREEN),
+    {
+      id: "analysis-trace-nodes",
+      type: "circle",
+      source: "nodes",
+      "source-layer": "nodes",
+      paint: { "circle-radius": 5, "circle-color": GREEN },
+    },
     ring("analysis-valves", "nodes", YELLOW, 12),
     ring("analysis-failed-valves", "nodes", BLACK, 12),
   ];
@@ -52,7 +61,7 @@ const only = (ids: readonly number[]): FilterSpecification => ["in", ["id"], ["l
 
 /** The filter of each analysis layer for `highlight` (nothing drawn when it is null). */
 export function analysisFilters(
-  highlight: IsolationHighlight | null,
+  highlight: AnalysisHighlight | null,
 ): Record<string, FilterSpecification> {
   return {
     "analysis-unsupplied-pipes": only(highlight?.unsuppliedPipes ?? []),
@@ -60,5 +69,7 @@ export function analysisFilters(
     "analysis-customers": only(highlight?.customers ?? []),
     "analysis-valves": only(highlight?.valves ?? []),
     "analysis-failed-valves": only(highlight?.failedValves ?? []),
+    "analysis-trace-pipes": only(highlight?.tracePipes ?? []),
+    "analysis-trace-nodes": only(highlight?.traceNodes ?? []),
   };
 }
