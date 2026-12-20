@@ -81,7 +81,12 @@ describe("formRows", () => {
   it("shows a Pipe's length, Start/End Node and Customer count, marked derived", () => {
     const rows = formRows({ layer: "pipes", feature: pipe });
 
-    expect(row(rows, "Length")).toEqual({ label: "Length", value: "123.5 m", derived: true });
+    expect(row(rows, "Length")).toEqual({
+      key: "length_m",
+      label: "Length",
+      value: "123.5 m",
+      derived: true,
+    });
     expect(row(rows, "Start Node")?.value).toBe("JCT-000001");
     expect(row(rows, "End Node")?.value).toBe("VLV-000002");
     expect(row(rows, "Customers on the Pipe")).toMatchObject({ value: "4", derived: true });

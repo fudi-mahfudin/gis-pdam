@@ -11,8 +11,10 @@ import type { Projection, SnapTarget } from "./snapping";
 
 type LngLat = [number, number];
 
-/** The header tools that draw (ui.md § Edit Mode). */
-export type Tool = "draw-pipe" | "place-node";
+/** The header tools that draw with terra-draw (ui.md § Edit Mode). */
+export type DrawTool = "draw-pipe" | "place-node";
+/** The header's edit tools; Move and Delete work on the map without terra-draw. */
+export type Tool = DrawTool | "move" | "delete";
 
 /** A finished drawing: its vertices and what each end snapped to (null: a free end). */
 export interface DrawnPipe {
@@ -23,7 +25,7 @@ export interface DrawnPipe {
 
 export interface DrawingEvents {
   onPipe: (pipe: DrawnPipe) => void;
-  /** A click with Place Node on Pipe; `target` is null when it is on no Pipe. */
+  /** A click with Place Node on Pipe; `target` is what it snapped to (null: nothing). */
   onPoint: (point: LngLat, target: SnapTarget | null) => void;
 }
 
@@ -32,7 +34,12 @@ export const SNAP_TOLERANCE = 10;
 /** A snapped position is exactly on its target; this only absorbs float noise. */
 const SAME_PLACE = 0.5;
 
-const MODE: Record<Tool, string> = { "draw-pipe": "linestring", "place-node": "point" };
+const MODE: Record<Tool, string> = {
+  "draw-pipe": "linestring",
+  "place-node": "point",
+  move: "static",
+  delete: "static",
+};
 
 /**
  * terra-draw on the map, used only for drawing (ADR 0004): our snapping module sits behind its
@@ -43,16 +50,18 @@ export class Drawing {
   private readonly draw: TerraDraw;
   private data: EditData | null = null;
 
+  /** `pointOnNodes`: whether a placed point snaps to Nodes (a Hydrant) rather than Pipes. */
   constructor(
     private readonly map: MapLibreMap,
     private readonly events: DrawingEvents,
+    private readonly pointOnNodes: () => boolean,
   ) {
-    const snapNodes = this.snapper(true);
+    const snapNodes = this.snapper(() => true);
     this.draw = new TerraDraw({
       adapter: new TerraDrawMapLibreGLAdapter({ map, prefixId: "td" }),
       modes: [
         new TerraDrawLineStringMode({ snapping: { toCustom: snapNodes }, editable: false }),
-        new TerraDrawPointMode({ snapping: { toCustom: this.snapper(false) } }),
+        new TerraDrawPointMode({ snapping: { toCustom: this.snapper(pointOnNodes) } }),
       ],
     });
     this.draw.start();
@@ -74,11 +83,11 @@ export class Drawing {
     this.draw.stop();
   }
 
-  private snapper(nodes: boolean): SnapToCustom {
+  private snapper(nodes: () => boolean): SnapToCustom {
     return (event, context) =>
       this.data?.index().snap({ x: event.containerX, y: event.containerY }, context, {
         tolerance: SNAP_TOLERANCE,
-        nodes,
+        nodes: nodes(),
       })?.position;
   }
 
@@ -104,7 +113,7 @@ export class Drawing {
       });
     } else if (feature?.geometry.type === "Point") {
       const point = feature.geometry.coordinates as LngLat;
-      this.events.onPoint(point, this.targetAt(point, false));
+      this.events.onPoint(point, this.targetAt(point, this.pointOnNodes()));
     }
   }
 }

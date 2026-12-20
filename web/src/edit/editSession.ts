@@ -1,70 +1,56 @@
-import type { Map as MapLibreMap, VectorTileSource } from "maplibre-gl";
-import type { ChangeSet, NewNode, PipeAttributes } from "../api/client";
+import type { Map as MapLibreMap } from "maplibre-gl";
+import type { ChangeSet, NewHydrant, NewNode, PipeAttributes } from "../api/client";
 import { networkChanged } from "../analysis/networkChanges";
 import type { Selection } from "../map/selection";
 import { Drawing, type Tool } from "./drawing";
 import { createPipe, insertNode, loadEditData, type WriteResult } from "./editApi";
 import { EditData } from "./editData";
+import { PointerTools } from "./pointerTools";
+import { refreshAfterSelection, refreshNetwork } from "./refresh";
 import type { Rejection } from "./rejection";
+import { deleteFeature, placeHydrant, updateNode, updatePipe } from "./saveApi";
+import type { SnapTarget } from "./snapping";
 
 /** Below this zoom not every Pipe and Node is drawn (architecture.md § Tiles), so no editing. */
 export const EDIT_MIN_ZOOM = 14;
 
+/** A Hydrant to place: it replaces a dead-end Junction (ui.md § Place Node on Pipe). */
+export type HydrantSettings = NewHydrant & { node_type: "Hydrant" };
+
 /** What the active tool creates (chosen in the sidebar). */
 export interface ToolSettings {
   pipe: PipeAttributes;
-  node: NewNode;
+  node: NewNode | HydrantSettings;
 }
 
 export interface SessionEvents {
   onRejection: (rejection: Rejection | null) => void;
-  /** A Place Node click that was (true) or was not (false) on no Pipe. */
+  /** A Place Node click that was (true) or was not (false) on nothing it can go on. */
   onMissed: (missed: boolean) => void;
   onZoomedOut: (zoomedOut: boolean) => void;
-  /** A write succeeded: select the feature it was about. */
-  onSelect: (selection: Selection) => void;
+  /** A write succeeded: select the feature it was about (null: it was deleted). */
+  onSelect: (selection: Selection | null) => void;
 }
 
-/**
- * Makes MapLibre fetch `source`'s tiles again. The server caches no tiles, but MapLibre keeps
- * loaded ones in memory; `refreshTiles` does not reload tiles shown above the source's maxzoom
- * (overzoomed, MapLibre 6.23), so the tile URL gets a new `v` parameter (the api ignores it).
- */
-function reloadSource(map: MapLibreMap, source: string): void {
-  const tiles = map.getSource<VectorTileSource>(source);
-  if (!tiles) return;
-  const version = String(Date.now());
-  tiles.setTiles(tiles.tiles.map((url) => `${url.replace(/\?v=\d+$/, "")}?v=${version}`));
-}
+const isHydrant = (node: ToolSettings["node"]): node is HydrantSettings =>
+  node.node_type === "Hydrant";
 
-function refreshNetwork(map: MapLibreMap, changeSet: ChangeSet | null): void {
-  reloadSource(map, "pipes");
-  reloadSource(map, "nodes");
-  if (!changeSet || changeSet.updated.customers.length > 0) reloadSource(map, "customers");
-}
-
-/** How long the screen takes to apply a new selection (React render, then setFilter). */
-const SELECTION_SETTLES_MS = 150;
-
-/**
- * Reloads the network tiles once the new selection is drawn. The selection highlight changes
- * layer filters, which makes MapLibre lay its loaded tiles out again from the data it holds; a
- * reload in flight at that moment can be overwritten with the old tile.
- */
-function refreshAfterSelection(map: MapLibreMap, changeSet: ChangeSet): void {
-  setTimeout(() => {
-    refreshNetwork(map, changeSet);
-  }, SELECTION_SETTLES_MS);
+/** The write's subject, unless the write deleted it. */
+function subjectOf({ feature, deleted }: ChangeSet): Selection | null {
+  const gone = (deleted as Record<string, number[] | undefined>)[feature.layer] ?? [];
+  return gone.includes(feature.id) ? null : feature;
 }
 
 /**
  * One Edit Mode session on `map`: the viewport's Pipes and Nodes for snapping (reloaded on every
- * move), terra-draw, and the writes. Each write sends an intent and applies the change set the
- * api returns to the snapping data and the map (architecture.md § Editing pipeline).
+ * move), terra-draw, the Move and Delete tools, and the writes. Each write sends an intent and
+ * applies the change set the api returns to the snapping data and the map (architecture.md
+ * § Editing pipeline).
  */
 export class EditSession {
   private data = new EditData([], []);
   private readonly drawing: Drawing;
+  private readonly pointer: PointerTools;
   private loads = 0;
   private readonly onMove = () => void this.load();
 
@@ -73,13 +59,20 @@ export class EditSession {
     private readonly settings: () => ToolSettings,
     private readonly events: SessionEvents,
   ) {
-    this.drawing = new Drawing(map, {
-      onPipe: (pipe) => void createPipe(pipe, this.settings().pipe).then(this.apply),
-      onPoint: (point, target) => {
-        events.onMissed(target?.kind !== "pipe");
-        if (target?.kind === "pipe")
-          void insertNode(target, point, this.settings().node).then(this.apply);
+    this.drawing = new Drawing(
+      map,
+      {
+        onPipe: (pipe) => void this.write(createPipe(pipe, this.settings().pipe)),
+        onPoint: (point, target) => {
+          this.placeAt(point, target);
+        },
       },
+      () => isHydrant(this.settings().node),
+    );
+    this.pointer = new PointerTools(map, () => this.data, {
+      onMoveNode: (node, point) => void this.write(updateNode(node, { point })),
+      onMoveVertex: (pipe, coordinates) => void this.write(updatePipe(pipe, { coordinates })),
+      onDelete: (layer, seen) => void this.write(deleteFeature(layer, seen)),
     });
     map.on("moveend", this.onMove);
     void this.load();
@@ -87,18 +80,45 @@ export class EditSession {
 
   setTool(tool: Tool | null): void {
     this.drawing.setTool(tool);
+    this.pointer.setTool(tool === "move" || tool === "delete" ? tool : null);
   }
 
   /** Reload the snapping data and the network tiles (after another editor's change). */
   reload(): void {
-    this.events.onRejection(null);
     refreshNetwork(this.map, null);
     void this.load();
   }
 
+  /** Apply the outcome of a write (the form's Save); resolves to whether it succeeded. */
+  async write(result: Promise<WriteResult>, unsaved?: string): Promise<boolean> {
+    const outcome = await result;
+    if ("rejection" in outcome) {
+      this.events.onRejection({ ...outcome.rejection, unsaved });
+      return false;
+    }
+    this.apply(outcome.changeSet);
+    return true;
+  }
+
   destroy(): void {
     this.map.off("moveend", this.onMove);
+    this.pointer.destroy();
     this.drawing.destroy();
+  }
+
+  /** Place Node on Pipe: split the Pipe under the click, or put a Hydrant on the Node. */
+  private placeAt(point: [number, number], target: SnapTarget | null): void {
+    const node = this.settings().node;
+    if (isHydrant(node)) {
+      const version = target?.kind === "node" ? this.data.nodeVersion(target.id) : null;
+      this.events.onMissed(version === null);
+      if (target && version !== null) {
+        void this.write(placeHydrant({ id: target.id, version }, node));
+      }
+      return;
+    }
+    this.events.onMissed(target?.kind !== "pipe");
+    if (target?.kind === "pipe") void this.write(insertNode(target, point, node));
   }
 
   private setData(data: EditData): void {
@@ -116,16 +136,12 @@ export class EditSession {
     if (loaded && ticket === this.loads) this.setData(loaded);
   }
 
-  private readonly apply = (result: WriteResult): void => {
-    if ("rejection" in result) {
-      this.events.onRejection(result.rejection);
-      return;
-    }
+  private apply(changeSet: ChangeSet): void {
     this.events.onRejection(null);
-    this.setData(this.data.apply(result.changeSet));
+    this.setData(this.data.apply(changeSet));
     // Any write by this user clears an open analysis result (ui.md § Edit Mode).
     networkChanged();
-    this.events.onSelect(result.changeSet.feature);
-    refreshAfterSelection(this.map, result.changeSet);
-  };
+    this.events.onSelect(subjectOf(changeSet));
+    refreshAfterSelection(this.map, changeSet);
+  }
 }

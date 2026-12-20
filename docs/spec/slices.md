@@ -239,7 +239,7 @@ Acceptance lines name the test layer in brackets: `[db]` pytest against PostGIS,
 - `api/`: `PATCH` (attributes and/or geometry, with `version`) and `DELETE ?version=` for Pipes and Nodes, returning change sets.
 - `web/`: an editable form in Edit Mode with Save/Cancel and "Discard changes?"; the **Move** tool (drag Node, drag interior Pipe vertices); the **Delete** tool; the `STALE_VERSION` banner with **Reload feature** that keeps the unsaved input visible; any own write clears an analysis result (once S10 exists) with the toast.
 
-**Rule codes:** `MERGE_MISMATCH`, `NODE_HAS_PIPES`, `PIPE_HAS_CUSTOMERS`, `STALE_VERSION` (PATCH/DELETE).
+**Rule codes:** `MERGE_MISMATCH`, `NODE_HAS_PIPES`, `PIPE_HAS_CUSTOMERS`, `STALE_VERSION` (PATCH/DELETE). *(S8)* Also `HYDRANT_NOT_ON_DEAD_END` (Place Hydrant on a dead-end Junction, moved here from S7).
 
 **Acceptance**
 - Given a Valve between two matching Pipes, when deleted, then the Pipes merge into one carrying all their Customers (one `audit_tx`). With mismatched Pipes, the Valve becomes a Junction. `[db]`
@@ -249,6 +249,8 @@ Acceptance lines name the test layer in brackets: `[db]` pytest against PostGIS,
 - Dragging a Node moves the ends of all its Pipes. Dragging a Pipe's interior vertex never moves its endpoints. `[e2e]`
 
 **Perf:** edit round-trip p95 ≤ 500 ms (PATCH, delete with merge). `[perf]`
+
+*(S8)* `just perf` measures it as the scenario "save/delete trip" (half PATCH of a Pipe, half deleting a just-placed Valve, so its two pieces merge). The `[e2e]` lines are in `web/e2e/saving.spec.ts` (Chromium; the Firefox gate stays S7's `editing.spec.ts`), with "after the user's own edit, the isolation result is cleared and the toast is shown" carried over from S10.
 
 **Demo:** change a Pipe's material, move a Junction, delete a Valve (merge), try to delete a Pipe with Customers.
 

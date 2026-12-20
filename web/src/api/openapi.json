@@ -1003,6 +1003,42 @@
         "title": "LineString",
         "type": "object"
       },
+      "NewHydrant": {
+        "description": "A placed Hydrant's attributes.",
+        "properties": {
+          "asset_status": {
+            "title": "Asset Status",
+            "type": "string"
+          },
+          "diameter_mm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diameter Mm"
+          },
+          "installation_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installation Year"
+          }
+        },
+        "required": [
+          "asset_status"
+        ],
+        "title": "NewHydrant",
+        "type": "object"
+      },
       "NewNode": {
         "description": "A placed Node's attributes; the Valve ones are required on a Valve (schema.md).",
         "properties": {
@@ -1131,6 +1167,167 @@
           "end"
         ],
         "title": "NewPipe",
+        "type": "object"
+      },
+      "NodeChanges": {
+        "description": "The Node attributes to change; only the node type's own attributes apply (schema.md).",
+        "properties": {
+          "asset_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Status"
+          },
+          "capacity_lps": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity Lps"
+          },
+          "capacity_m3": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity M3"
+          },
+          "diameter_mm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diameter Mm"
+          },
+          "head_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Head M"
+          },
+          "installation_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installation Year"
+          },
+          "legacy_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Legacy Code"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "normal_position": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Normal Position"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "operable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operable"
+          },
+          "reservoir_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reservoir Type"
+          },
+          "serial": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serial"
+          },
+          "valve_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valve Kind"
+          }
+        },
+        "title": "NodeChanges",
         "type": "object"
       },
       "NodeCollection": {
@@ -1410,6 +1607,51 @@
         "title": "NodeFeature",
         "type": "object"
       },
+      "NodePatch": {
+        "description": "Save a Node: `version` as the client saw it, the changed attributes and/or the `point`\n([lon, lat]) it moves to; its Pipe ends follow.",
+        "properties": {
+          "attributes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NodeChanges"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "point": {
+            "anyOf": [
+              {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Point"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "NodePatch",
+        "type": "object"
+      },
       "NodeProperties": {
         "description": "`full`: the Node has the most Pipes its type takes (rule 3), so nothing snaps to it.",
         "properties": {
@@ -1551,6 +1793,101 @@
           "asset_status"
         ],
         "title": "PipeAttributes",
+        "type": "object"
+      },
+      "PipeChanges": {
+        "description": "The Pipe attributes to change (ui.md § Selection and attribute form).",
+        "properties": {
+          "asset_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Status"
+          },
+          "distribution_order": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distribution Order"
+          },
+          "installation_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installation Year"
+          },
+          "legacy_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Legacy Code"
+          },
+          "material": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material"
+          },
+          "nominal_diameter_mm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nominal Diameter Mm"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "pipe_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pipe Class"
+          }
+        },
+        "title": "PipeChanges",
         "type": "object"
       },
       "PipeCollection": {
@@ -1771,6 +2108,40 @@
         "title": "PipeFeature",
         "type": "object"
       },
+      "PipePatch": {
+        "description": "Save a Pipe: `version` as the client saw it, the changed attributes and/or the new line\n(its endpoints stay on the Pipe's Nodes; a Move of interior vertices).",
+        "properties": {
+          "attributes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PipeChanges"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "geometry": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LineString"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "PipePatch",
+        "type": "object"
+      },
       "PipeProperties": {
         "properties": {
           "asset_code": {
@@ -1830,6 +2201,24 @@
           "pipe_class"
         ],
         "title": "PipeRef",
+        "type": "object"
+      },
+      "PlaceHydrant": {
+        "description": "Replace the dead-end Junction (its `version` as seen) with a Hydrant.",
+        "properties": {
+          "node": {
+            "$ref": "#/components/schemas/NewHydrant"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "node"
+        ],
+        "title": "PlaceHydrant",
         "type": "object"
       },
       "Rejection": {
@@ -2627,6 +3016,71 @@
       }
     },
     "/api/nodes/{feature_id}": {
+      "delete": {
+        "description": "Delete a Node (`version` as seen): its two Pipes merge if they match, else an inline\nasset becomes a Junction. Returns the change set, or 422/409 with the rule code.\nRoles: editor, admin.",
+        "operationId": "deleteNode",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "feature_id",
+            "required": true,
+            "schema": {
+              "title": "Feature Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeSet"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rejection"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rejection"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "Roles": []
+          }
+        ],
+        "summary": "Delete Node",
+        "tags": [
+          "editing"
+        ]
+      },
       "get": {
         "description": "One Node with its connected Pipes and Zone. Roles: all.",
         "operationId": "getNode",
@@ -2661,6 +3115,140 @@
         "summary": "Get Node",
         "tags": [
           "features"
+        ]
+      },
+      "patch": {
+        "description": "Save a Node's attributes and/or move it to `point` (`version` as seen); its Pipe ends\nfollow. Returns the change set, or 422/409 with the rule code. Roles: editor, admin.",
+        "operationId": "updateNode",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "feature_id",
+            "required": true,
+            "schema": {
+              "title": "Feature Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NodePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeSet"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rejection"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rejection"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "Roles": []
+          }
+        ],
+        "summary": "Update Node",
+        "tags": [
+          "editing"
+        ]
+      }
+    },
+    "/api/nodes/{feature_id}/place-hydrant": {
+      "post": {
+        "description": "Replace a dead-end Junction (`version` as seen) with a Hydrant; no split. Returns the\nchange set, or 422/409 with the rule code. Roles: editor, admin.",
+        "operationId": "placeHydrant",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "feature_id",
+            "required": true,
+            "schema": {
+              "title": "Feature Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceHydrant"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeSet"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rejection"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rejection"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "Roles": []
+          }
+        ],
+        "summary": "Place Hydrant",
+        "tags": [
+          "editing"
         ]
       }
     },
@@ -2759,6 +3347,71 @@
       }
     },
     "/api/pipes/{feature_id}": {
+      "delete": {
+        "description": "Delete a Pipe (`version` as seen); a Junction it leaves with no Pipes goes too.\nReturns the change set, or 422/409 with the rule code. Roles: editor, admin.",
+        "operationId": "deletePipe",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "feature_id",
+            "required": true,
+            "schema": {
+              "title": "Feature Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeSet"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rejection"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rejection"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "Roles": []
+          }
+        ],
+        "summary": "Delete Pipe",
+        "tags": [
+          "editing"
+        ]
+      },
       "get": {
         "description": "One Pipe with its length, Start/End Node, Customer count and Zone. Roles: all.",
         "operationId": "getPipe",
@@ -2793,6 +3446,72 @@
         "summary": "Get Pipe",
         "tags": [
           "features"
+        ]
+      },
+      "patch": {
+        "description": "Save a Pipe's attributes and/or line (`version` as seen); its endpoints stay on its\nNodes. Returns the change set, or 422/409 with the rule code. Roles: editor, admin.",
+        "operationId": "updatePipe",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "feature_id",
+            "required": true,
+            "schema": {
+              "title": "Feature Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PipePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeSet"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rejection"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rejection"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "Roles": []
+          }
+        ],
+        "summary": "Update Pipe",
+        "tags": [
+          "editing"
         ]
       }
     },

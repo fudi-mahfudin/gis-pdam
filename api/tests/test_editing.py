@@ -7,7 +7,7 @@ from django.db import connection
 from django.test import Client
 
 from accounts.roles import Role
-from tests.conftest import FIXTURES, client_for
+from tests.conftest import client_for
 from tests.test_features import feature_id
 
 NEW_PIPE = {
@@ -55,19 +55,6 @@ def draw(client: Client, start: dict[str, Any], end: dict[str, Any], *coords: li
     geometry = {"type": "LineString", "coordinates": list(coords)}
     body = {"attributes": NEW_PIPE, "geometry": geometry, "start": start, "end": end}
     return post(client, "/api/pipes", body)
-
-
-@pytest.fixture
-def loaded_network(db: None) -> None:
-    """The fixture network as a Load writes it (no audit rows), so the edit labels its own
-    transaction (one audit_tx per transaction)."""
-    with connection.cursor() as cursor:
-        cursor.execute("SET LOCAL ROLE network_loader")
-        cursor.execute("SELECT set_config('app.skip_audit', 'on', true)")
-        cursor.execute((FIXTURES / "zones.sql").read_text())
-        cursor.execute((FIXTURES / "network.sql").read_text())
-        cursor.execute("SELECT set_config('app.skip_audit', '', true)")
-        cursor.execute("RESET ROLE")
 
 
 @pytest.mark.usefixtures("loaded_network")

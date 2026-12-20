@@ -231,6 +231,38 @@ export interface paths {
         get: operations["getNode"];
         put?: never;
         post?: never;
+        /**
+         * Delete Node
+         * @description Delete a Node (`version` as seen): its two Pipes merge if they match, else an inline
+         *     asset becomes a Junction. Returns the change set, or 422/409 with the rule code.
+         *     Roles: editor, admin.
+         */
+        delete: operations["deleteNode"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Node
+         * @description Save a Node's attributes and/or move it to `point` (`version` as seen); its Pipe ends
+         *     follow. Returns the change set, or 422/409 with the rule code. Roles: editor, admin.
+         */
+        patch: operations["updateNode"];
+        trace?: never;
+    };
+    "/api/nodes/{feature_id}/place-hydrant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Place Hydrant
+         * @description Replace a dead-end Junction (`version` as seen) with a Hydrant; no split. Returns the
+         *     change set, or 422/409 with the rule code. Roles: editor, admin.
+         */
+        post: operations["placeHydrant"];
         delete?: never;
         options?: never;
         head?: never;
@@ -277,10 +309,20 @@ export interface paths {
         get: operations["getPipe"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Pipe
+         * @description Delete a Pipe (`version` as seen); a Junction it leaves with no Pipes goes too.
+         *     Returns the change set, or 422/409 with the rule code. Roles: editor, admin.
+         */
+        delete: operations["deletePipe"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Update Pipe
+         * @description Save a Pipe's attributes and/or line (`version` as seen); its endpoints stay on its
+         *     Nodes. Returns the change set, or 422/409 with the rule code. Roles: editor, admin.
+         */
+        patch: operations["updatePipe"];
         trace?: never;
     };
     "/api/pipes/{pipe_id}/insert-node": {
@@ -798,6 +840,18 @@ export interface components {
             type: "LineString";
         };
         /**
+         * NewHydrant
+         * @description A placed Hydrant's attributes.
+         */
+        NewHydrant: {
+            /** Asset Status */
+            asset_status: string;
+            /** Diameter Mm */
+            diameter_mm?: number | null;
+            /** Installation Year */
+            installation_year?: number | null;
+        };
+        /**
          * NewNode
          * @description A placed Node's attributes; the Valve ones are required on a Valve (schema.md).
          */
@@ -828,6 +882,40 @@ export interface components {
             end: components["schemas"]["PipeEnd"];
             geometry: components["schemas"]["LineString"];
             start: components["schemas"]["PipeEnd"];
+        };
+        /**
+         * NodeChanges
+         * @description The Node attributes to change; only the node type's own attributes apply (schema.md).
+         */
+        NodeChanges: {
+            /** Asset Status */
+            asset_status?: string | null;
+            /** Capacity Lps */
+            capacity_lps?: number | null;
+            /** Capacity M3 */
+            capacity_m3?: number | null;
+            /** Diameter Mm */
+            diameter_mm?: number | null;
+            /** Head M */
+            head_m?: number | null;
+            /** Installation Year */
+            installation_year?: number | null;
+            /** Legacy Code */
+            legacy_code?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Normal Position */
+            normal_position?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Operable */
+            operable?: boolean | null;
+            /** Reservoir Type */
+            reservoir_type?: string | null;
+            /** Serial */
+            serial?: string | null;
+            /** Valve Kind */
+            valve_kind?: string | null;
         };
         /** NodeCollection */
         NodeCollection: {
@@ -905,6 +993,21 @@ export interface components {
             type: "Feature";
         };
         /**
+         * NodePatch
+         * @description Save a Node: `version` as the client saw it, the changed attributes and/or the `point`
+         *     ([lon, lat]) it moves to; its Pipe ends follow.
+         */
+        NodePatch: {
+            attributes?: components["schemas"]["NodeChanges"] | null;
+            /** Point */
+            point?: [
+                number,
+                number
+            ] | null;
+            /** Version */
+            version: number;
+        };
+        /**
          * NodeProperties
          * @description `full`: the Node has the most Pipes its type takes (rule 3), so nothing snaps to it.
          */
@@ -951,6 +1054,28 @@ export interface components {
             notes?: string | null;
             /** Pipe Class */
             pipe_class: string;
+        };
+        /**
+         * PipeChanges
+         * @description The Pipe attributes to change (ui.md § Selection and attribute form).
+         */
+        PipeChanges: {
+            /** Asset Status */
+            asset_status?: string | null;
+            /** Distribution Order */
+            distribution_order?: string | null;
+            /** Installation Year */
+            installation_year?: number | null;
+            /** Legacy Code */
+            legacy_code?: string | null;
+            /** Material */
+            material?: string | null;
+            /** Nominal Diameter Mm */
+            nominal_diameter_mm?: number | null;
+            /** Notes */
+            notes?: string | null;
+            /** Pipe Class */
+            pipe_class?: string | null;
         };
         /** PipeCollection */
         PipeCollection: {
@@ -1029,6 +1154,17 @@ export interface components {
              */
             type: "Feature";
         };
+        /**
+         * PipePatch
+         * @description Save a Pipe: `version` as the client saw it, the changed attributes and/or the new line
+         *     (its endpoints stay on the Pipe's Nodes; a Move of interior vertices).
+         */
+        PipePatch: {
+            attributes?: components["schemas"]["PipeChanges"] | null;
+            geometry?: components["schemas"]["LineString"] | null;
+            /** Version */
+            version: number;
+        };
         /** PipeProperties */
         PipeProperties: {
             /** Asset Code */
@@ -1052,6 +1188,15 @@ export interface components {
             id: number;
             /** Pipe Class */
             pipe_class: string;
+        };
+        /**
+         * PlaceHydrant
+         * @description Replace the dead-end Junction (its `version` as seen) with a Hydrant.
+         */
+        PlaceHydrant: {
+            node: components["schemas"]["NewHydrant"];
+            /** Version */
+            version: number;
         };
         /**
          * Rejection
@@ -1514,6 +1659,136 @@ export interface operations {
             };
         };
     };
+    deleteNode: {
+        parameters: {
+            query: {
+                version: number;
+            };
+            header?: never;
+            path: {
+                feature_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeSet"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rejection"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rejection"];
+                };
+            };
+        };
+    };
+    updateNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                feature_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NodePatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeSet"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rejection"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rejection"];
+                };
+            };
+        };
+    };
+    placeHydrant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                feature_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaceHydrant"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeSet"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rejection"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rejection"];
+                };
+            };
+        };
+    };
     listPipes: {
         parameters: {
             query: {
@@ -1596,6 +1871,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PipeDetail"];
+                };
+            };
+        };
+    };
+    deletePipe: {
+        parameters: {
+            query: {
+                version: number;
+            };
+            header?: never;
+            path: {
+                feature_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeSet"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rejection"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rejection"];
+                };
+            };
+        };
+    };
+    updatePipe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                feature_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PipePatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeSet"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rejection"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rejection"];
                 };
             };
         };

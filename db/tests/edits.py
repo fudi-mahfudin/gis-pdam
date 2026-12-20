@@ -75,3 +75,67 @@ def loaded(db: psycopg.Connection) -> None:
 def end_load(db: psycopg.Connection) -> None:
     db.execute("SELECT set_config('app.skip_audit', '', true)")
     db.execute("RESET ROLE")
+
+
+def delete_node(db: psycopg.Connection, node: int, node_version: int) -> dict[str, Any]:
+    """`network.delete_node`: the change set of deleting `node` (merge or Junction, rule 5)."""
+    result: dict[str, Any] = scalar(db, "SELECT network.delete_node(%s, %s)", (node, node_version))
+    return result
+
+
+def delete_pipe(db: psycopg.Connection, pipe: int, pipe_version: int) -> dict[str, Any]:
+    """`network.delete_pipe`: the change set of deleting `pipe` (rules 6 and 10)."""
+    result: dict[str, Any] = scalar(db, "SELECT network.delete_pipe(%s, %s)", (pipe, pipe_version))
+    return result
+
+
+def update_pipe(
+    db: psycopg.Connection,
+    pipe: int,
+    pipe_version: int,
+    attrs: dict[str, Any],
+    geom: str | None = None,
+) -> dict[str, Any]:
+    """`network.update_pipe`: the change set of saving `attrs` and/or a new line (a PATCH)."""
+    result: dict[str, Any] = scalar(
+        db,
+        "SELECT network.update_pipe(%s, %s, %s, %s::geometry)",
+        (pipe, pipe_version, Jsonb(attrs), geom),
+    )
+    return result
+
+
+def update_node(
+    db: psycopg.Connection,
+    node: int,
+    node_version: int,
+    attrs: dict[str, Any],
+    at: str | None = None,
+) -> dict[str, Any]:
+    """`network.update_node`: the change set of saving `attrs` and/or moving the Node to `at`."""
+    result: dict[str, Any] = scalar(
+        db,
+        "SELECT network.update_node(%s, %s, %s, %s::geometry)",
+        (node, node_version, Jsonb(attrs), at),
+    )
+    return result
+
+
+def place_hydrant(
+    db: psycopg.Connection, junction: int, junction_version: int, node: dict[str, Any]
+) -> dict[str, Any]:
+    """`network.place_hydrant`: the change set of a Hydrant replacing a dead-end Junction."""
+    result: dict[str, Any] = scalar(
+        db,
+        "SELECT network.place_hydrant(%s, %s, %s)",
+        (junction, junction_version, Jsonb(node)),
+    )
+    return result
+
+
+def this_operation(db: psycopg.Connection) -> list[tuple[str]]:
+    """The audit_tx operation(s) of the current transaction."""
+    rows: list[tuple[str]] = db.execute(
+        "SELECT operation FROM network.audit_tx WHERE txid = pg_current_xact_id()::text::bigint"
+    ).fetchall()
+    return rows

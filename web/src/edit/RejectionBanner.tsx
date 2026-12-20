@@ -9,14 +9,20 @@ interface Props {
 
 /**
  * The rejection banner, top-centre over the map (ui.md § Rejection banner): the rule code and
- * the plain message, until dismissed. After another editor's change it offers Reload.
+ * the plain message, until dismissed. After another editor's change it offers Reload feature,
+ * and a rejected save's input stays visible in it so it can be copied.
  */
 export function RejectionBanner({ rejection, onDismiss, onReload }: Props) {
   if (!rejection) return null;
   return (
     <div className="banner" role="alert" data-testid="rejection-banner">
       <strong className="rule">{rejection.rule}</strong> {rejection.message}
-      {offersReload(rejection.rule) && (
+      {rejection.unsaved && (
+        <p className="unsaved" data-testid="unsaved-input">
+          {strings.edit.unsaved} <span className="copyable">{rejection.unsaved}</span>
+        </p>
+      )}
+      {offersReload(rejection.rule) && !rejection.reloaded && (
         <button type="button" onClick={onReload}>
           {strings.edit.reload}
         </button>

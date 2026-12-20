@@ -25,7 +25,8 @@ export const DEFAULT_SETTINGS: ToolSettings = {
   },
 };
 
-const INLINE_NODE_TYPES = ["Valve", "Junction", "Bulk Meter", "Pump"] as const;
+/** Inline assets split the Pipe; a Hydrant replaces a dead-end Junction instead. */
+const PLACED_NODE_TYPES = ["Valve", "Junction", "Bulk Meter", "Pump", "Hydrant"] as const;
 
 interface ChoiceProps {
   label: string;
@@ -107,13 +108,23 @@ function PipeChoices({
   );
 }
 
+type PlacedNode = ToolSettings["node"];
+
 interface NodeChoicesProps {
+  values: CodedValues;
+  node: PlacedNode;
+  onChange: (node: PlacedNode) => void;
+}
+
+function ValveChoices({
+  values,
+  node,
+  onChange,
+}: {
   values: CodedValues;
   node: NewNode;
   onChange: (node: NewNode) => void;
-}
-
-function ValveChoices({ values, node, onChange }: NodeChoicesProps) {
+}) {
   return (
     <>
       <Choice
@@ -145,16 +156,15 @@ function ValveChoices({ values, node, onChange }: NodeChoicesProps) {
 }
 
 function NodeChoices({ values, node, onChange }: NodeChoicesProps) {
-  const valve = node.node_type === "Valve";
   return (
     <fieldset>
       <legend>{strings.edit.newNode}</legend>
       <Choice
         label={strings.edit.nodeType}
         value={node.node_type}
-        options={INLINE_NODE_TYPES}
+        options={PLACED_NODE_TYPES}
         onChange={(value) => {
-          const type = value as NewNode["node_type"];
+          const type = value as PlacedNode["node_type"];
           onChange(
             type === "Valve"
               ? { ...DEFAULT_SETTINGS.node, asset_status: node.asset_status }
@@ -162,7 +172,9 @@ function NodeChoices({ values, node, onChange }: NodeChoicesProps) {
           );
         }}
       />
-      {valve && <ValveChoices values={values} node={node} onChange={onChange} />}
+      {node.node_type === "Valve" && (
+        <ValveChoices values={values} node={node} onChange={onChange} />
+      )}
       <Choice
         label={label("asset_status")}
         value={node.asset_status}

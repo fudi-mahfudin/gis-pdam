@@ -15,7 +15,7 @@ export type WriteResult = { changeSet: ChangeSet } | { rejection: Rejection };
 
 type LngLat = [number, number];
 
-function outcome(data: ChangeSet | undefined, error: unknown): WriteResult {
+export function outcome(data: ChangeSet | undefined, error: unknown): WriteResult {
   if (data) return { changeSet: data };
   return {
     rejection: rejectionOf(error) ?? {

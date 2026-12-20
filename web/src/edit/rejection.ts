@@ -3,6 +3,10 @@ export interface Rejection {
   rule: string;
   message: string;
   featureIds: number[];
+  /** The form input the rejected save carried, kept visible so it can be copied. */
+  unsaved?: string | undefined;
+  /** The feature has been reloaded since (the banner then offers no second reload). */
+  reloaded?: boolean;
 }
 
 /** The rejection in a 409/422 response body, or null if it carries no rule code. */

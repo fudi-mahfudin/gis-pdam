@@ -23,8 +23,9 @@ SCENARIOS: dict[str, tuple[Callable[[scenarios.Run], list[float]], float]] = {
     "valve isolation": (isolation.valve_isolation, 1.0),
     "trace": (isolation.trace, 1.0),
     "validation report": (validation.validation_report, 10.0),
-    # Last: it changes the network the other scenarios read.
+    # Last: they change the network the other scenarios read.
     "edit round-trip": (scenarios.edit_round_trip, 0.500),
+    "save/delete trip": (scenarios.save_and_delete_round_trip, 0.500),
 }
 
 

@@ -17,7 +17,7 @@ export function Sidebar({ edit, selection, actions, layers }: Props) {
   return (
     <aside className="sidebar">
       <EditModePanel edit={edit} />
-      <FeatureSection selection={selection} actions={actions} />
+      <FeatureSection selection={selection} actions={actions} editing={edit.form} />
       <LayersSection
         shown={layers.shown}
         onToggle={layers.toggle}

@@ -10,6 +10,8 @@ export type FeatureDetail =
 
 /** One line of the read-only attribute form. `derived` values are computed by the DB. */
 export interface FormRow {
+  /** The attribute (strings.feature.fields key). */
+  key: string;
   label: string;
   value: string;
   derived: boolean;
@@ -28,6 +30,7 @@ function text(value: Value): string {
 
 function toRows(fields: readonly Field[]): FormRow[] {
   return fields.map(([key, value, derived = false]) => ({
+    key,
     label: strings.feature.fields[key] ?? key,
     value: text(value),
     derived,

@@ -28,6 +28,7 @@ RULE_CODES = frozenset(
         "STALE_VERSION",
         "FEATURE_NOT_FOUND",
         "POINT_NOT_ON_PIPE",
+        "HYDRANT_NOT_ON_DEAD_END",
         "NO_PIPE_NEARBY",
         "NOMOR_SAMBUNGAN_TAKEN",
         "NOMOR_SAMBUNGAN_MISSING",

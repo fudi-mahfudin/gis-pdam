@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from urllib.parse import urlencode
 
-from pdam_perf import edits
+from pdam_perf import edits, saving
 from pdam_perf.client import Client
 from pdam_perf.tiles import area_tiles, viewport_tiles
 
@@ -151,3 +151,8 @@ def zone_summary(run: Run) -> list[float]:
 def edit_round_trip(run: Run) -> list[float]:
     """Place Valve and Draw Pipe into a Pipe, each until its change set has arrived (S7)."""
     return edits.edits([run.client() for _ in range(run.clients)], run.bbox)
+
+
+def save_and_delete_round_trip(run: Run) -> list[float]:
+    """Save a Pipe (PATCH) and delete a Valve with a merge, each until its change set (S8)."""
+    return saving.saves_and_deletes([run.client() for _ in range(run.clients)], run.bbox)

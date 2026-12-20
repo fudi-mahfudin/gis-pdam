@@ -6,10 +6,12 @@ interface Props {
   onChange: (tool: Tool | null) => void;
 }
 
-const TOOLS: readonly Tool[] = ["draw-pipe", "place-node"];
+const TOOLS: readonly Tool[] = ["draw-pipe", "place-node", "move", "delete"];
 const LABEL: Record<Tool, string> = {
   "draw-pipe": strings.edit.drawPipe,
   "place-node": strings.edit.placeNode,
+  move: strings.edit.move,
+  delete: strings.edit.delete,
 };
 
 /** The header's edit tools, shown only in Edit Mode; clicking the active one turns it off. */

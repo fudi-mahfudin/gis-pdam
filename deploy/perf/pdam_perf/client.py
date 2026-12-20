@@ -35,17 +35,19 @@ class Client:
             self.local.connection = connection
         return connection
 
-    def _request(self, path: str, body: bytes | None = None) -> bytes:
+    def _request(self, path: str, body: bytes | None = None, method: str | None = None) -> bytes:
         headers = {
             "Accept-Encoding": "gzip",
             "Origin": self.base_url,
             "Cookie": "; ".join(f"{k}={v}" for k, v in self.cookies.items()),
         }
+        method = method or ("POST" if body is not None else "GET")
         if body is not None:
             headers |= {"Content-Type": "application/json"}
+        if method != "GET":
             headers |= {"X-CSRFToken": self.cookies.get("csrftoken", "")}
         connection = self._connection()
-        connection.request("POST" if body is not None else "GET", path, body, headers)
+        connection.request(method, path, body, headers)
         response = connection.getresponse()
         data = response.read()
         for header in response.headers.get_all("Set-Cookie") or []:
@@ -64,6 +66,12 @@ class Client:
     def post_json(self, path: str, body: object) -> object:
         """POST `body` as JSON and return the decoded JSON response (an error status raises)."""
         result: object = json.loads(self._request(path, json.dumps(body).encode()))
+        return result
+
+    def send_json(self, method: str, path: str, body: object | None = None) -> object:
+        """PATCH or DELETE `path` (`body` as JSON, if any); the decoded JSON response."""
+        data = json.dumps(body).encode() if body is not None else None
+        result: object = json.loads(self._request(path, data, method))
         return result
 
     def timed_get(self, path: str) -> float:

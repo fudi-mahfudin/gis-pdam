@@ -1,5 +1,5 @@
 import type { Map as MapLibreMap } from "maplibre-gl";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useAnalysis } from "./analysis/useAnalysis";
 import type { Session } from "./api/client";
 import { ResultsDock, useDock } from "./dock/ResultsDock";
@@ -22,10 +22,13 @@ export function MapScreen({ session, onSignedOut }: Props) {
   const [selection, setSelection] = useState<Selection | null>(null);
   const layers = useLayers();
   const dock = useDock();
-  const analysis = useAnalysis(setSelection, dock);
-  const results = useSearchResults(setSelection, dock.open);
   const [map, setMap] = useState<MapLibreMap | null>(null);
+  // A write selects its feature at once; the user's own choices ask "Discard changes?" first.
   const edit = useEditMode(session.role, map, setSelection);
+  const { guard } = edit;
+  const select = useMemo(() => guard(setSelection), [guard]);
+  const analysis = useAnalysis(select, dock);
+  const results = useSearchResults(select, dock.open);
 
   return (
     <div className="screen">
@@ -52,7 +55,7 @@ export function MapScreen({ session, onSignedOut }: Props) {
         shown={layers.shown}
         filters={layers.layerFilters}
         selection={selection}
-        onSelect={setSelection}
+        onSelect={select}
         focus={results.focus}
         highlight={analysis.highlight}
         analysisFocus={analysis.focus}

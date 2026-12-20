@@ -55,3 +55,16 @@ def fixture_isolation(db: None) -> None:
     """The Valve Isolation network of db/fixtures/isolation.sql."""
     with connection.cursor() as cursor:
         cursor.execute((FIXTURES / "isolation.sql").read_text())
+
+
+@pytest.fixture
+def loaded_network(db: None) -> None:
+    """The fixture network as a Load writes it (no audit rows), so the edit labels its own
+    transaction (one audit_tx per transaction)."""
+    with connection.cursor() as cursor:
+        cursor.execute("SET LOCAL ROLE network_loader")
+        cursor.execute("SELECT set_config('app.skip_audit', 'on', true)")
+        cursor.execute((FIXTURES / "zones.sql").read_text())
+        cursor.execute((FIXTURES / "network.sql").read_text())
+        cursor.execute("SELECT set_config('app.skip_audit', '', true)")
+        cursor.execute("RESET ROLE")
