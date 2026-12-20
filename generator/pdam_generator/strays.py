@@ -59,7 +59,7 @@ class _Strays:
         return found
 
     def far(self) -> list[Finding]:
-        """Customers put on a Pipe 60–150 m away in their own Zone, though a nearer one exists."""
+        """Customers put on a Pipe 60-150 m away in their own Zone, though a nearer one exists."""
         found = []
         order = list(range(len(self.net.customers)))
         self.rng.shuffle(order)
@@ -126,13 +126,14 @@ class _Strays:
     def orphans(self) -> list[Finding]:
         """A Valve and a Hydrant left with no Pipes."""
         found = []
-        valve = {
+        hydrant: dict[str, object] = {"diameter_mm": 75}
+        valve: dict[str, object] = {
             "valve_kind": "Gate",
             "normal_position": "Open",
             "operable": True,
             "diameter_mm": 100,
         }
-        for node_type, attrs in (("Valve", valve), ("Hydrant", {"diameter_mm": 75})):
+        for node_type, attrs in (("Valve", valve), ("Hydrant", hydrant)):
             spot = self._clear_spot(ORPHAN_CLEARANCE_M)
             if spot is None:
                 continue

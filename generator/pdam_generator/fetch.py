@@ -8,8 +8,9 @@ that its SHA-256 is stable, and the checksum is verified against the one pinned 
 
 An extract is two files: `network` (boundaries and the road classes we pipe, S3) and
 `context` (buildings, service roads and the landuse where no Customer lives, S4). The public
-mirrors run out of memory on one query for everything, so `context` is fetched as several
-queries whose elements are merged before normalising.
+mirrors run out of memory (or time out) on one query for everything, so `context` is fetched
+as one query per selection and quarter of the area, and the elements are merged before
+normalising.
 """
 
 import argparse
@@ -42,18 +43,36 @@ MIRRORS = [
 BBOX = {"karawaci": "-6.225,106.565,-6.150,106.650"}
 HIGHWAYS = "trunk|primary|secondary|tertiary|residential|living_street"
 EXCLUDED_LANDUSE = "industrial|cemetery|reservoir|basin"
-SELECTIONS = {
-    "network": [
-        '(rel["boundary"="administrative"]["admin_level"~"^(6|7)$"];\n'
-        f' way["highway"~"^({HIGHWAYS})$"];);\n'
-    ],
-    "context": [
-        'way["building"];\n',
-        '(rel["building"]; way["highway"="service"];\n'
-        f' way["landuse"~"^({EXCLUDED_LANDUSE})$"]; rel["landuse"~"^({EXCLUDED_LANDUSE})$"];\n'
-        ' way["natural"="water"]; rel["natural"="water"];);\n',
-    ],
-}
+CONTEXT = [
+    'way["building"]',
+    'rel["building"]',
+    'way["highway"="service"]',
+    f'way["landuse"~"^({EXCLUDED_LANDUSE})$"]',
+    f'rel["landuse"~"^({EXCLUDED_LANDUSE})$"]',
+    'way["natural"="water"]',
+    'rel["natural"="water"]',
+]
+
+
+def _quarters(bbox: str) -> list[str]:
+    """The bbox (south,west,north,east) cut in four: the mirrors run out of memory on the
+    buildings (or building relations) of the whole area in one query."""
+    s, w, n, e = (float(v) for v in bbox.split(","))
+    ms, mw = (s + n) / 2, (w + e) / 2
+    boxes = [(s, w, ms, mw), (s, mw, ms, e), (ms, w, n, mw), (ms, mw, n, e)]
+    return [",".join(f"{v:.4f}" for v in box) for box in boxes]
+
+
+def selections(area: Area, part: int) -> list[str]:
+    """The Overpass statements of one file of the extract, one query each."""
+    if part == 0:
+        return [
+            '(rel["boundary"="administrative"]["admin_level"~"^(6|7)$"];\n'
+            f' way["highway"~"^({HIGHWAYS})$"];);\n'
+        ]
+    return [f"{c}({box});\n" for c in CONTEXT for box in _quarters(BBOX[area.name])]
+
+
 _TYPE_ORDER = {"node": 0, "way": 1, "relation": 2}
 
 
@@ -131,9 +150,30 @@ def _fetch(area: Area, part: int, release_only: bool) -> bytes:
     if data is None:
         if release_only:
             raise SystemExit("the release asset could not be fetched and --release-only is set")
-        selections = list(SELECTIONS.values())[part]
-        data = normalise([_overpass(area, s) for s in selections])
+        data = normalise([_overpass(area, s) for s in selections(area, part)])
     return data
+
+
+def _save(area: Area, part: int, release_only: bool) -> None:
+    """Fetch one file of the extract unless it is already there, and verify its checksum."""
+    path, pinned = extract_paths(area)[part], _pins(area)[part]
+    if path.exists() and hashlib.sha256(path.read_bytes()).hexdigest() == pinned:
+        print(f"{path} already matches the pinned checksum")
+        return
+    if not pinned and release_only:
+        # Nothing published to fetch yet; the tests that need this file skip.
+        print(f"{path.name} is not pinned yet (areas.py): skipped")
+        return
+    data = _fetch(area, part, release_only)
+    digest = hashlib.sha256(data).hexdigest()
+    if pinned and digest != pinned:
+        raise SystemExit(f"{path.name}: checksum mismatch: got {digest}, pinned {pinned}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+    print(f"{path} ({len(data)} bytes, sha256 {digest})")
+    if not pinned:
+        # A new extract (a new area or snapshot) is pinned once, by hand, from this digest.
+        print(f"not pinned yet: put sha256 {digest} in areas.py and publish the file")
 
 
 def main() -> None:
@@ -142,18 +182,8 @@ def main() -> None:
     parser.add_argument("--area", choices=sorted(AREAS), default="karawaci")
     parser.add_argument("--release-only", action="store_true", help="never call Overpass (CI)")
     args = parser.parse_args()
-    area = AREAS[args.area]
-    for part, (path, pinned) in enumerate(zip(extract_paths(area), _pins(area), strict=True)):
-        if path.exists() and hashlib.sha256(path.read_bytes()).hexdigest() == pinned:
-            print(f"{path} already matches the pinned checksum")
-            continue
-        data = _fetch(area, part, args.release_only)
-        digest = hashlib.sha256(data).hexdigest()
-        if digest != pinned:
-            raise SystemExit(f"{path.name}: checksum mismatch: got {digest}, pinned {pinned}")
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(data)
-        print(f"{path} ({len(data)} bytes, sha256 {digest})")
+    for part in range(len(extract_paths(AREAS[args.area]))):
+        _save(AREAS[args.area], part, args.release_only)
 
 
 if __name__ == "__main__":

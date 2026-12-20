@@ -146,11 +146,15 @@ The implementing slice may add codes. It adds each one to this table along with 
 
 These are findings, not rejections: they break no enforced rule.
 
-1. Pipe Class adjacency: e.g. a Service Pipe tapped off a Transmission Pipe; Distribution joined straight to Transmission without a Reservoir or Bulk Meter.
-2. Features with no Zone.
-3. Pipes crossing without a Node.
-4. Customers more than 50 m from their Pipe.
-5. In Service Pipes unreachable from the Source.
-6. Pipes crossing a Zone boundary with no Closed Valve or Bulk Meter at the boundary.
-7. Nodes with no Pipes.
-8. Junctions of degree 2 whose Pipes have identical attributes (should be merged).
+| # | `check_code` | Finding | Feature reported |
+|---|---|---|---|
+| 1 | `PIPE_CLASS_ADJACENCY` | Pipe Class adjacency: e.g. a Service Pipe tapped off a Transmission Pipe; Distribution joined straight to Transmission without a Reservoir or Bulk Meter | the non-Transmission Pipe |
+| 2 | `NO_ZONE` | Features with no Zone | the Node, Pipe or Customer |
+| 3 | `PIPE_CROSSING` | Pipes crossing without a Node | each Pipe of the pair |
+| 4 | `CUSTOMER_FAR_FROM_PIPE` | Customers more than 50 m from their Pipe | the Customer |
+| 5 | `UNSUPPLIED_PIPE` | In Service Pipes unreachable from the Source | the Pipe |
+| 6 | `OPEN_ZONE_BOUNDARY` | Pipes crossing a Zone boundary with no Closed Valve or Bulk Meter at the boundary | the Pipe |
+| 7 | `NODE_WITHOUT_PIPES` | Nodes with no Pipes | the Node |
+| 8 | `MERGEABLE_JUNCTION` | Junctions of degree 2 whose Pipes have identical attributes (should be merged) | the Junction |
+
+The `check_code` values were named by S4, because the generator's `manifest` lists its deliberate findings by them; S12 implements the checks with these codes. Check 2 follows § Relationships: a Pipe with any length in a Zone has a Zone, so only the Source (outside every Zone by design) and features placed outside on purpose are found.

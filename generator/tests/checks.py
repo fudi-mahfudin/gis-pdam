@@ -10,6 +10,7 @@ from shapely import STRtree
 
 from tests.gpkg_reader import read_layer
 from tests.network_reader import NetworkLayers, read_network
+from tests.test_supply import supplied_pipes
 
 Found = set[tuple[str, str]]
 
@@ -64,7 +65,7 @@ def crossing_pipes(path: Path) -> Found:
     pipes = read_network(path).pipes
     tree = STRtree([p["geom"] for p in pipes])
     found = set()
-    for i, pipe in enumerate(pipes):
+    for pipe in pipes:
         for j in tree.query(pipe["geom"], predicate="crosses"):
             found |= {("pipes", pipe["asset_code"]), ("pipes", pipes[int(j)]["asset_code"])}
     return found
@@ -82,8 +83,6 @@ def far_customers(path: Path) -> Found:
 
 def unsupplied_pipes(path: Path) -> Found:
     """Check 5: In Service Pipes not reachable from the Source."""
-    from tests.test_supply import supplied_pipes  # noqa: PLC0415 - the one supply trace
-
     network = read_network(path)
     supplied = supplied_pipes(network)
     return {

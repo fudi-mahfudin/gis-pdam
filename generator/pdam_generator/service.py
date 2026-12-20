@@ -7,6 +7,7 @@ Service Pipes cross nothing; each one is still checked against every Pipe and st
 one Zone. Service tees get no isolating Valves (the tee rule applies to road tees).
 """
 
+import itertools
 import random
 from collections import defaultdict
 from dataclasses import replace
@@ -121,7 +122,7 @@ class Services:
     def tee_node(self, parent: int, tee: Point) -> int:
         """The Junction at `tee` on `parent`, created (and the split registered) if new."""
         at = self.lines[parent].project(tee)
-        for position, node in self.tees[parent]:
+        for _, node in self.tees[parent]:
             if self.net.nodes[node].xy == (tee.x, tee.y):
                 return node
         node = self.net.add_node(Node("Junction", (tee.x, tee.y)))
@@ -178,7 +179,7 @@ def split_at_tees(net: Network, tees: dict[int, list[tuple[float, int]]]) -> Non
         marks = sorted(tees[parent])
         ends = [(0.0, pipe.start), *marks, (line.length, pipe.end)]
         pieces = []
-        for (a, na), (b, nb) in zip(ends, ends[1:], strict=False):
+        for (a, na), (b, nb) in itertools.pairwise(ends):
             coords = piece_coords(line, a, b, net.nodes[na].xy, net.nodes[nb].xy)
             pieces.append(Pipe(na, nb, coords, pipe.spec))
         net.pipes[parent] = pieces[0]

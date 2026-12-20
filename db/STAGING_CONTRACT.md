@@ -2,7 +2,7 @@
 
 The layout a dataset must have to be loaded with `just load-data` ([dummy-data.md § Staging Contract](../docs/spec/dummy-data.md#staging-contract)). The generator's GeoPackage (`just gen-data`) is the living example: its layer and column names **are** this contract. The Load (S5a) imports each layer with `ogr2ogr` into a table of the same name in the `staging` schema, then runs `network.load_from_staging()`.
 
-Status: written by S3 (network layers). S4 adds the `customers` layer and the `manifest` table. S5a ships the `staging` schema and may still adjust this draft.
+Status: written by S3 (network layers) and S4 (the `customers` layer and the `manifest` table). S5a ships the `staging` schema and may still adjust this draft.
 
 ## General rules
 
@@ -73,6 +73,37 @@ One layer for every Node type.
 | `notes` | text | Nullable |
 
 Node degrees must match the node-type rules (`NODE_DEGREE`): a Hydrant takes one Pipe; a Valve, Bulk Meter or Pump exactly two; a tee is a Junction.
+
+## `customers` (Point)
+
+The point is at the meter.
+
+| Column | Type | Notes |
+|---|---|---|
+| `nomor_sambungan` | text | Required, unique. The generator uses `KRW-ZZ-NNNNNN`; the DB does not check the format |
+| `name` | text | Nullable |
+| `address` | text | Nullable |
+| `golongan_tarif` | text | `code` of a row in `golongan_tarif`, or NULL |
+| `customer_status` | text | `Active`, `Temporarily Closed`, `Disconnected` |
+| `connection_date` | date | ISO `YYYY-MM-DD`, nullable |
+| `meter_serial` | text | Nullable |
+| `meter_size` | text | `½"`, `¾"`, `1"`, `1½"`, `2"`, or NULL |
+| `meter_brand` | text | Nullable |
+| `meter_installation_year` | integer | Nullable |
+| `pipe` | text | Asset Code of a row in `pipes`: a Distribution or Service Pipe (`CUSTOMER_PIPE_CLASS`), In Service for an Active or Temporarily Closed Customer (rule 7) |
+| `legacy_code` | text | Nullable |
+| `notes` | text | Nullable |
+
+## `manifest` (attributes, no geometry; not loaded)
+
+The deliberate Validation Report findings of a generated dataset. It is for tests (S12 checks that `validation_report()` finds every row) and is ignored by the Load; real PDAM data has none.
+
+| Column | Type | Notes |
+|---|---|---|
+| `check_code` | text | A code of [schema.md § Validation Report checks](../docs/spec/schema.md#validation-report-checks) |
+| `layer` | text | `nodes`, `pipes` or `customers` |
+| `feature` | text | The feature's Asset Code (`nodes`, `pipes`) or Nomor Sambungan (`customers`) |
+| `note` | text | What was seeded |
 
 ## GeoPackage metadata
 

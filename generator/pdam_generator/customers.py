@@ -100,7 +100,7 @@ def attach_direct(net: Network) -> None:
 
 
 def size_service_pipes(net: Network) -> None:
-    """Nominal Diameter 25–50 mm by the number of Customers a Service Pipe serves."""
+    """Nominal Diameter 25-50 mm by the number of Customers a Service Pipe serves."""
     served = [0] * len(net.pipes)
     for customer in net.customers:
         served[customer.pipe] += 1

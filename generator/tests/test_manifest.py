@@ -1,4 +1,4 @@
-"""The deliberate findings (dummy-data.md § Asset Status mix and deliberate findings): 10–20
+"""The deliberate findings (dummy-data.md § Asset Status mix and deliberate findings): 10-20
 entries in the `manifest`, at least one per Validation Report check, and the data holds
 exactly those findings and no others."""
 

@@ -132,9 +132,9 @@ def build() -> dict[str, Any]:
         if index in ROAD_NAMES:
             tags["name"] = ROAD_NAMES[index]
         b.way([(float(x), float(y)) for x, y in points], tags, not bridge)
-    for ring in BUILDINGS:
-        b.way([*ring, ring[0]], {"building": "yes"})
-    for tags, area in EXCLUDED:
-        corners = [(float(x), float(y)) for x, y in area]
-        b.way([*corners, corners[0]], tags)
+    for house in BUILDINGS:
+        b.way([*house, house[0]], {"building": "yes"})
+    for landuse, area in EXCLUDED:
+        outline = [(float(x), float(y)) for x, y in area]
+        b.way([*outline, outline[0]], landuse)
     return {"elements": b.elements}

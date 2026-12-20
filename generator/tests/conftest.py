@@ -30,6 +30,8 @@ def fixture_area() -> Area:
         extract_sha256="",
         context_sha256="",
         customers=osm_fixture.CUSTOMERS,
+        dataset_url="",
+        dataset_sha256="",
         nomor_prefix="FIX",
     )
 
@@ -74,6 +76,8 @@ def run_karawaci(out: Path, seed: int) -> Path:
 
 @pytest.fixture(scope="session")
 def karawaci_gpkg(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    if not KARAWACI.context_sha256:
+        pytest.skip("the Karawaci context extract is not pinned yet (areas.py)")
     if not all(path.exists() for path in extract_paths(KARAWACI)):
         pytest.skip("pinned Karawaci OSM extract not present: run `just fetch-osm`")
     return run_karawaci(tmp_path_factory.mktemp("gen") / "karawaci.gpkg", SEED)

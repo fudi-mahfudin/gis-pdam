@@ -1,5 +1,5 @@
 """Connection (dummy-data.md § Customers): within 25 m of a Distribution Pipe a Customer is
-on it directly; further away it shares a Service Pipe (25–50 mm) run from the network."""
+on it directly; further away it shares a Service Pipe (25-50 mm) run from the network."""
 
 from collections import defaultdict
 from pathlib import Path
@@ -35,7 +35,8 @@ def test_service_pipes_branch_off_a_distribution_pipe_and_end_in_a_junction(gpkg
         assert len(at[pipe["end_node"]]) == 1
         if ("pipes", pipe["asset_code"]) not in deliberate:
             classes = {p["pipe_class"] for p in at[pipe["start_node"]] if p is not pipe}
-            assert classes == {"Distribution"}, pipe["asset_code"]
+            # Two Service Pipes may leave the same tee.
+            assert "Distribution" in classes <= {"Distribution", "Service"}, pipe["asset_code"]
 
 
 def test_every_service_pipe_serves_customers(gpkg: Path) -> None:

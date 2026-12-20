@@ -9,7 +9,7 @@ import pytest
 
 from tests.gpkg_reader import read_layer
 
-# dummy-data.md § Customers, in percent; N1–N4 and S1/S2 are targets for the group.
+# dummy-data.md § Customers, in percent; N1-N4 and S1/S2 are targets for the group.
 GOLONGAN_TARGETS = {
     ("R2",): 45.0,
     ("R3",): 25.0,
