@@ -74,6 +74,39 @@
         "title": "AnalysisCustomer",
         "type": "object"
       },
+      "AnalysisNode": {
+        "properties": {
+          "asset_code": {
+            "title": "Asset Code",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "node_type": {
+            "title": "Node Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "asset_code",
+          "node_type",
+          "lon",
+          "lat"
+        ],
+        "title": "AnalysisNode",
+        "type": "object"
+      },
       "AnalysisPipe": {
         "description": "`bbox` is [west, south, east, north] in EPSG:4326.",
         "properties": {
@@ -1344,6 +1377,88 @@
         "title": "Session",
         "type": "object"
       },
+      "TraceRequest": {
+        "properties": {
+          "direction": {
+            "enum": [
+              "upstream",
+              "downstream"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "feature": {
+            "$ref": "#/components/schemas/TracedFeature"
+          }
+        },
+        "required": [
+          "feature",
+          "direction"
+        ],
+        "title": "TraceRequest",
+        "type": "object"
+      },
+      "TraceResult": {
+        "description": "Upstream: the shortest path from each Source to the feature, `nodes` in path order from\nthe Source. Downstream: the Pipes and Nodes that lose supply if the feature is cut.",
+        "properties": {
+          "direction": {
+            "enum": [
+              "upstream",
+              "downstream"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "feature": {
+            "$ref": "#/components/schemas/TracedFeature"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/AnalysisNode"
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "pipes": {
+            "items": {
+              "$ref": "#/components/schemas/AnalysisPipe"
+            },
+            "title": "Pipes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "feature",
+          "direction",
+          "pipes",
+          "nodes"
+        ],
+        "title": "TraceResult",
+        "type": "object"
+      },
+      "TracedFeature": {
+        "description": "A Pipe or a Node to trace from.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "layer": {
+            "enum": [
+              "pipes",
+              "nodes"
+            ],
+            "title": "Layer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "layer",
+          "id"
+        ],
+        "title": "TracedFeature",
+        "type": "object"
+      },
       "ZoneDetail": {
         "description": "A Zone (its attributes are edited in Django admin).",
         "properties": {
@@ -1473,6 +1588,54 @@
           }
         ],
         "summary": "Isolate",
+        "tags": [
+          "analysis"
+        ]
+      }
+    },
+    "/api/analysis/trace": {
+      "post": {
+        "description": "Trace Upstream (where a Pipe or Node gets its water) or Downstream (what loses supply if\nit is cut). Analysis uses the whole network and ignores filters.\n\n422 FEATURE_NOT_FOUND if the feature no longer exists. Roles: all.",
+        "operationId": "trace",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TraceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TraceResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rejection"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "Roles": []
+          }
+        ],
+        "summary": "Trace",
         "tags": [
           "analysis"
         ]

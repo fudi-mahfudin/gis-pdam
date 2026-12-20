@@ -1,4 +1,5 @@
-"""Valve Isolation under load (slices.md § S10 Perf): breaks on In Service Tertiary Pipes."""
+"""Valve Isolation and trace under load (slices.md § S10, S11 Perf), on In Service Tertiary
+Pipes."""
 
 import json
 import random
@@ -39,6 +40,26 @@ def valve_isolation(run: Run) -> list[float]:
                 "/api/analysis/isolation", {"pipe_id": pipe_id, "failed_valve_ids": []}
             )
             for pipe_id in order
+        ]
+
+    return each_client(run, work)
+
+
+def trace(run: Run) -> list[float]:
+    """Each client traces Upstream and Downstream from every Pipe, in its own order."""
+    pipes = tertiary_pipes(run.client(), BREAKS)
+    if not pipes:
+        raise RuntimeError("no In Service Tertiary Pipe found")
+    traces = [(pipe_id, d) for pipe_id in pipes for d in ("upstream", "downstream")]
+
+    def work(client: Client, seed: int) -> list[float]:
+        order = random.Random(seed).sample(traces, len(traces))
+        return [
+            client.timed_post(
+                "/api/analysis/trace",
+                {"feature": {"layer": "pipes", "id": pipe_id}, "direction": direction},
+            )
+            for pipe_id, direction in order
         ]
 
     return each_client(run, work)

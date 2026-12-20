@@ -27,6 +27,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/analysis/trace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trace
+         * @description Trace Upstream (where a Pipe or Node gets its water) or Downstream (what loses supply if
+         *     it is cut). Analysis uses the whole network and ignores filters.
+         *
+         *     422 FEATURE_NOT_FOUND if the feature no longer exists. Roles: all.
+         */
+        post: operations["trace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/csrf": {
         parameters: {
             query?: never;
@@ -322,6 +345,19 @@ export interface components {
             /** Nomor Sambungan */
             nomor_sambungan: string;
             pipe: components["schemas"]["AnalysisPipeRef"];
+        };
+        /** AnalysisNode */
+        AnalysisNode: {
+            /** Asset Code */
+            asset_code: string;
+            /** Id */
+            id: number;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Node Type */
+            node_type: string;
         };
         /**
          * AnalysisPipe
@@ -746,6 +782,45 @@ export interface components {
             /** Username */
             username: string;
         };
+        /** TraceRequest */
+        TraceRequest: {
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "upstream" | "downstream";
+            feature: components["schemas"]["TracedFeature"];
+        };
+        /**
+         * TraceResult
+         * @description Upstream: the shortest path from each Source to the feature, `nodes` in path order from
+         *     the Source. Downstream: the Pipes and Nodes that lose supply if the feature is cut.
+         */
+        TraceResult: {
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "upstream" | "downstream";
+            feature: components["schemas"]["TracedFeature"];
+            /** Nodes */
+            nodes: components["schemas"]["AnalysisNode"][];
+            /** Pipes */
+            pipes: components["schemas"]["AnalysisPipe"][];
+        };
+        /**
+         * TracedFeature
+         * @description A Pipe or a Node to trace from.
+         */
+        TracedFeature: {
+            /** Id */
+            id: number;
+            /**
+             * Layer
+             * @enum {string}
+             */
+            layer: "pipes" | "nodes";
+        };
         /**
          * ZoneDetail
          * @description A Zone (its attributes are edited in Django admin).
@@ -804,6 +879,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IsolationResult"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rejection"];
+                };
+            };
+        };
+    };
+    trace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TraceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TraceResult"];
                 };
             };
             /** @description Unprocessable Content */
