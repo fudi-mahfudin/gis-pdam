@@ -30,9 +30,14 @@ def db(database_url: str) -> Iterator[psycopg.Connection]:
 
 
 @pytest.fixture
-def fixture_zones(db: psycopg.Connection) -> None:
+def fixture_zones_sql() -> str:
+    return (FIXTURES / "zones.sql").read_text()
+
+
+@pytest.fixture
+def fixture_zones(db: psycopg.Connection, fixture_zones_sql: str) -> None:
     """The two hand-made Zones in Karawaci (db/fixtures/zones.sql)."""
-    db.execute((FIXTURES / "zones.sql").read_text())
+    db.execute(fixture_zones_sql.encode())
 
 
 @pytest.fixture

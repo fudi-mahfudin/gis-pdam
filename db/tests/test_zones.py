@@ -61,3 +61,12 @@ def test_moving_a_zone_onto_another_is_rejected(db: psycopg.Connection) -> None:
 def test_adjoining_zones_are_allowed(db: psycopg.Connection) -> None:
     add_zone(db, "ZN-A", 676000, 677000)
     add_zone(db, "ZN-B", 677000, 678000)
+
+
+@pytest.mark.usefixtures("fixture_zones")
+def test_the_zone_fixture_can_be_loaded_twice(
+    db: psycopg.Connection, fixture_zones_sql: str
+) -> None:
+    db.execute(fixture_zones_sql.encode())
+    rows = db.execute("SELECT code, version FROM network.zones ORDER BY code").fetchall()
+    assert rows == [("ZN-01", 1), ("ZN-02", 1)]

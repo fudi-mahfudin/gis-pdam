@@ -100,6 +100,7 @@ Each rejection raises an exception with the code in `DETAIL`. `api/` returns HTT
 | `NOMOR_SAMBUNGAN_TAKEN` | Customer | Duplicate Nomor Sambungan (editor or Load) |
 | `NOMOR_SAMBUNGAN_MISSING` | Customer | Empty Nomor Sambungan (Load) |
 | `INVALID_ASSET_CODE` | 12 | A loaded Asset Code does not match `XXX-NNNNNN` for its type |
+| `ASSET_CODE_TAKEN` | 12 | A Load file repeats an Asset Code |
 | `NETWORK_NOT_EMPTY` | Load | A Load without `--replace` into a network that has Zones, Nodes, Pipes or Customers |
 
 The implementing slice may add codes. It adds each one to this table along with its test.
