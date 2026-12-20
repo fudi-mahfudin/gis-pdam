@@ -108,6 +108,26 @@ def test_a_duplicate_nomor_sambungan_aborts_the_load_naming_the_second_row(
     assert network_rows(db) == 0
 
 
+@pytest.mark.parametrize(
+    ("table", "stage_repeat"),
+    [
+        ("nodes", lambda db: stage_node(db, "JCT-000002", "Junction", 400)),
+        ("pipes", lambda db: stage_pipe(db, "PIP-000001", "JCT-000002", None, 200, 300)),
+    ],
+)
+def test_a_repeated_asset_code_aborts_the_load_naming_the_second_row(
+    db: psycopg.Connection, table: str, stage_repeat: Callable[[psycopg.Connection], int]
+) -> None:
+    stage_dataset(db)
+    stage_node(db, None, "Junction", 300)
+    fid = stage_repeat(db)
+
+    message = rejected_load(db, "ASSET_CODE_TAKEN")
+
+    assert f"staging.{table} fid {fid}" in message
+    assert network_rows(db) == 0
+
+
 def test_after_a_load_new_features_get_the_codes_after_the_highest_loaded(
     db: psycopg.Connection,
 ) -> None:
