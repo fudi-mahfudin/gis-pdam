@@ -11,6 +11,7 @@ from shapely.ops import unary_union
 
 from pdam_generator.model import Customer, Finding, Network, Node, Pipe, PipeSpec
 from pdam_generator.service import DIRECT_M, eligible
+from pdam_generator.siting import Ground
 from pdam_generator.zoning import ZoneLocator
 
 FAR_M = (60.0, 150.0)
@@ -23,8 +24,10 @@ TRIES = 5000
 
 
 class _Strays:
-    def __init__(self, net: Network, locator: ZoneLocator, rng: random.Random) -> None:
-        self.net, self.locator, self.rng = net, locator, rng
+    def __init__(
+        self, net: Network, locator: ZoneLocator, ground: Ground, rng: random.Random
+    ) -> None:
+        self.net, self.locator, self.ground, self.rng = net, locator, ground, rng
         self.pipes = [i for i in range(len(net.pipes)) if eligible(net, i)]
         self.lines = [LineString(net.pipes[i].coords) for i in self.pipes]
         self.tree = STRtree(self.lines)
@@ -49,7 +52,7 @@ class _Strays:
         self.rng.shuffle(marks)
         for mark in marks:
             pipe = self._nearest(mark, DIRECT_M)
-            if pipe is not None and not area.buffer(1.0).contains(mark):
+            if pipe is not None and not area.buffer(1.0).contains(mark) and self.ground.open(mark):
                 self.net.customers.append(
                     Customer((round(mark.x, 3), round(mark.y, 3)), None, pipe)
                 )
@@ -145,6 +148,6 @@ class _Strays:
         return found
 
 
-def seed(net: Network, locator: ZoneLocator, rng: random.Random) -> None:
-    strays = _Strays(net, locator, rng)
+def seed(net: Network, locator: ZoneLocator, ground: Ground, rng: random.Random) -> None:
+    strays = _Strays(net, locator, ground, rng)
     net.findings += [*strays.outside(), *strays.far(), *strays.lone_pipe(), *strays.orphans()]

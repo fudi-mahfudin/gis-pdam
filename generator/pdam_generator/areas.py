@@ -32,7 +32,7 @@ KARAWACI = Area(
     source_lonlat=(106.6235, -6.1505),
     snapshot="2026-12-20T00:00:00Z",
     extract_sha256="97d2045a64030def78149c53439756440ef8e09531a8e32edf9d408d422c68ee",
-    context_sha256="",  # not pinned yet: see fetch.py
+    context_sha256="ff24b6ac22f34efe1653fe21d5dc14ba6d434389436a2229e423061ca002fbcf",
     customers=16_000,
     dataset_url=(
         "https://github.com/fudi-mahfudin/gis-pdam/releases/download/"
